@@ -1,0 +1,15 @@
+name: Game request · Spiel-Wunsch
+description: A game that should be included · Ein Spiel, das mitgeliefert werden soll
+labels: [game]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game · Spiel
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Dedicated server docs or egg · Doku zum Server oder Egg
+      description: Link to the official dedicated server guide, Steam app ID or an existing Pterodactyl/Pelican egg.

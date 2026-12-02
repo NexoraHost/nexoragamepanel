@@ -4,7 +4,7 @@ name: Webseite
 on:
   push:
     branches: [main]
-    paths: ["site/**", "gems/**", "themes/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "gems/**", "themes/**", "web/public/docs/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Seite bauen
-        run: python3 site/build.py _site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet markdown==3.7
+          python3 site/build.py _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

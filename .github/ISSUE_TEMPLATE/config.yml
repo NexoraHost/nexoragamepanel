@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions · Fragen
+    url: https://github.com/NexoraHost/nexoragamepanel/discussions
+    about: Ask and discuss in GitHub Discussions · Fragen und Austausch in den Discussions
+  - name: Security issue · Sicherheitslücke
+    url: https://github.com/NexoraHost/nexoragamepanel/security/advisories/new
+    about: Please report privately · Bitte privat melden

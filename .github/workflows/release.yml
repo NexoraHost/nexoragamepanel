@@ -11,12 +11,15 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   release:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Tag passt zur Version in Cargo.toml
         run: |
@@ -53,9 +56,17 @@ jobs:
           RELEASE_KEY="$RUNNER_TEMP/release.pem" scripts/build-release.sh "$RUNNER_TEMP/out"
           rm -f "$RUNNER_TEMP/release.pem"
 
+      - name: Release-Notizen aus den Commits
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md" && cat "$RUNNER_TEMP/notes.md"
+
       - name: GitHub-Release veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/* \
-            --title "NexoraGamePanel ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "NexoraGamePanel ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+
+      - name: Webseite mit neuem Changelog bauen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

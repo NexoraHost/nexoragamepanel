@@ -1,0 +1,30 @@
+name: Bug report · Fehler melden
+description: Something doesn't work as expected · Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · Was ist passiert?
+      description: Steps to reproduce, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the panel under Settings → Updates
+      placeholder: "0.2.4"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS · Betriebssystem
+      placeholder: "Debian 12"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "e.g. `journalctl -u nexoforge-panel -n 100` or `journalctl -u nexoforge-node -n 100`. Remove passwords, keys and IP addresses."
+      render: text

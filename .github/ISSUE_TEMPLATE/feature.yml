@@ -1,0 +1,11 @@
+name: Feature request · Wunsch
+description: Suggest an idea · Idee vorschlagen
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need? · Was brauchst du?
+      description: Describe the problem or use case first, then your idea.
+    validations:
+      required: true

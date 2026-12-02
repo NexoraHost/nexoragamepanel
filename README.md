@@ -1,123 +1,63 @@
 # NexoraGamePanel
 
-Freies Gameserver-Panel für Hoster und Communities: Weboberfläche und API in Rust und React, mit eigenem Node-Daemon. Docker wird nicht gebraucht, die Gameserver laufen mit `crun`, eigenem Netzwerk und Ressourcen-Limits.
+**English** · [Deutsch](README.de.md)
 
-Ein Projekt von [NexoraHost](https://nexorahost.com) – dort läuft es auch im eigenen Hosting-Betrieb. Projektseite: [nexoragamepanel.com](https://nexoragamepanel.com), Live-Demo: [demo.nexoragamepanel.com](https://demo.nexoragamepanel.com).
+A free game server panel for hosting companies and communities: web interface and API in Rust and React, with its own node daemon. No Docker needed – game servers run with `crun`, their own network and resource limits.
 
-Lizenz: [AGPL-3.0](LICENSE). Du darfst es frei nutzen, verändern und weitergeben. Wer eine veränderte Version für andere betreibt, zum Beispiel als Hoster, muss deren Quellcode ebenfalls unter der AGPL bereitstellen.
+A project by [NexoraHost](https://nexorahost.com), where it also runs in production. Website: [nexoragamepanel.com](https://nexoragamepanel.com) · Live demo: [demo.nexoragamepanel.com](https://demo.nexoragamepanel.com) · Docs: [nexoragamepanel.com/docs](https://nexoragamepanel.com/docs/en/index.html)
 
-| Komponente | Läuft auf | Aufgabe |
+Licence: [AGPL-3.0](LICENSE). Use, modify and share it freely. If you run a modified version for others (e.g. as a hosting company), you must publish its source code under the AGPL as well.
+
+| Component | Runs on | Purpose |
 |---|---|---|
-| `nexo-panel` | Panel-Server | Weboberfläche, REST-API, Benutzer, Abrechnungsanbindung (WHMCS-Modul) |
-| `nexo-node` | Gameserver-Maschinen | startet Server mit crun, Netzwerk-Isolation, Backups, SFTP |
-| `gems/` | im Panel eingebettet | über 70 fertige Spiele-Vorlagen (Minecraft, ARK, Rust, Palworld, Valheim …) |
+| `nexo-panel` | panel server | web interface, REST API, users, billing integration (WHMCS module) |
+| `nexo-node` | game server machines | runs servers with crun, network isolation, backups, SFTP |
+| `gems/` | built into the panel | 70+ ready-made games (Minecraft, ARK, Rust, Palworld, Valheim …) |
+| `themes/` | built into the panel | ready-made designs for the design studio |
+
+## Features
+
+- **70+ games included**, plus import of Pterodactyl/Pelican eggs
+- **Migration from Pterodactyl and Pelican**: users, eggs, servers and files ([guide](https://nexoragamepanel.com/docs/en/pterodactyl.html))
+- **Customer area**: console, file manager, SFTP, subusers, databases, schedules, mods, game switching
+- **Design studio** with live preview, ready-made designs and a home page built from blocks
+- **Backups** with zstd, local or S3, plus daily panel database backups
+- **REST API**, webhooks, login links, embeddable console and file manager, WHMCS module
+- **Signed one-click updates** for panel and nodes – running servers stay online
+- English and German
 
 ## Installation
 
-Du brauchst:
-
-- einen Server mit **Debian 12** oder neuer bzw. **Ubuntu 22.04** oder neuer und root-Zugang
-- eine **Domain** (z. B. `panel.deine-firma.de`), deren A-Eintrag auf die IP dieses Servers zeigt
-
-### 1. Panel installieren
-
-Als root auf dem Server ausführen:
+You need a server with Debian 12+ or Ubuntu 22.04+, root access, and a domain whose A record points to the server.
 
 ```bash
+# Panel: installs everything, then finish the setup in your browser
 curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash
 ```
 
-Am Ende zeigt das Terminal eine Adresse und einen **Einrichtungscode**. Öffne die Adresse im Browser, gib den Code ein und folge dem Assistenten:
-
-1. Domain eintragen
-2. Administrator anlegen
-3. Fertig – das Panel holt sich automatisch ein SSL-Zertifikat
-
-Code vergessen? Einen neuen gibt es als root mit `nexoforge-setup-code`.
-
-### 2. Gameserver-Node hinzufügen
-
-Im Panel unter **Nodes → Node hinzufügen** bekommst du einen fertigen Befehl mit einem Einmal-Link. Diesen Befehl als root auf dem Gameserver ausführen. Er sieht so aus:
-
-```bash
-curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- node --join https://panel.deine-firma.de/api/join/…
-```
-
-Der Node meldet sich danach von selbst im Panel.
-
-### Alles auf einem Server
-
-Panel und Gameserver auf derselben Maschine, ganz ohne Browser-Assistent. Ersetze Domain und E-Mail durch deine eigenen:
-
-```bash
-curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- panel --domain panel.deine-firma.de --email admin@deine-firma.de --node
-```
-
-Das Admin-Passwort steht am Ende im Terminal.
+Add a node with the command shown in the panel under **Nodes → Add node**. Details: [installation](https://nexoragamepanel.com/docs/en/installation.html), [nodes](https://nexoragamepanel.com/docs/en/nodes.html).
 
 ## Updates
 
-Im Panel unter **Einstellungen → Updates** (Panel und Nodes per Knopfdruck) oder als root auf dem jeweiligen Server:
+In the panel under **Settings → Updates**, or as root on a server: `nexoforge-update`. Releases are signed with Ed25519; the installer verifies the signature and checksums before installing. See the [changelog](https://nexoragamepanel.com/docs/en/changelog.html).
 
-```bash
-nexoforge-update
-```
+## Contributing
 
-Updates kommen aus den [GitHub-Releases](https://github.com/nexorahost/nexoragamepanel/releases). Der Installer prüft die Ed25519-Signatur des Manifests gegen `scripts/release_public.pem` und die SHA-256-Prüfsummen der Pakete. Laufende Gameserver laufen während eines Updates weiter.
-
-## Gems (Spiele-Vorlagen)
-
-Jede Datei in `gems/` ist ein Spiel. Neue oder verbesserte Gems kommen mit dem nächsten Panel-Update zu allen Installationen. Admins übernehmen sie unter **Gems → Katalog**.
-
-```json
-{
-  "slug": "palworld",
-  "category": "Survival",
-  "description": "Kurzbeschreibung für den Katalog",
-  "icon": "builtin:…",
-  "version": 3,
-  "updated_at": "2026-11-29T21:23:17Z",
-  "gem": { "format": "nexoforge/v1", "name": "Palworld", "…": "…" }
-}
-```
-
-- Der Dateiname muss `slug` entsprechen.
-- Erhöhe `version` bei jeder Änderung, sonst bieten bestehende Panels kein Update an.
-- `cargo test -p nexo-panel` prüft, dass alle Gems gültig sind.
-- Pterodactyl-Eggs lassen sich im Panel importieren und als Gem exportieren.
-
-## Design und Themes
-
-Unter **Einstellungen → Design** gibt es ein Design-Studio mit Live-Vorschau der echten Seiten (Startseite, Verwaltung, Login, Handy-Ansicht). Einstellbar sind:
-
-- Farben, zweite Akzentfarbe für Verläufe, hell/dunkel
-- Karten (Rahmen, flach, Schatten, Glas), Buttons (voll, Verlauf, sanft, Umriss, rund)
-- Ecken, Schriften für Text und Überschriften, Schriftgröße
-- Farbe der Menüleiste, Hintergrund des Panels (Verlauf, Raster, Punkte, eigenes Bild)
-- Logos, Login-Seite, eigene Menüpunkte und eigenes CSS
-- Startseite der Kunden aus Bausteinen: Banner, Text, Kacheln, Hinweise, Bilder, Videos, FAQ
-
-Fertige Designs liegen in `themes/`. Ein Design lässt sich im Panel als Datei exportieren. Wenn du deins mit allen teilen willst, lege die Datei per Pull Request in `themes/` ab. `cargo test -p nexo-panel` prüft alle Themes.
-
-## Entwicklung
+New games, designs, translations and fixes are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md). Questions go to [Discussions](https://github.com/NexoraHost/nexoragamepanel/discussions), bugs to [Issues](https://github.com/NexoraHost/nexoragamepanel/issues).
 
 ```bash
 cargo build && cargo test -p nexo-common -p nexo-panel -p nexo-node
-cd web && pnpm install && pnpm dev     # Frontend mit Proxy auf 127.0.0.1:8080
+cd web && pnpm install && pnpm dev     # frontend with proxy to 127.0.0.1:8080
 ```
 
-Das Panel braucht PostgreSQL (`PANEL_DATABASE_URL`) und einen App-Schlüssel (`PANEL_APP_KEY`, 64 Hex-Zeichen). Vorlage: `.env.example`. Die `.env` wird nur in Debug-Builds aus dem Arbeitsverzeichnis gelesen.
+## Releases
 
-## Release veröffentlichen
+1. Bump the version in `Cargo.toml`.
+2. Tag and push, e.g. `git tag v0.2.4 && git push origin v0.2.4`.
+3. GitHub Actions builds static binaries (musl), signs the manifest, writes release notes from the commits and updates the website.
 
-1. Version in `Cargo.toml` erhöhen.
-2. Tag setzen und pushen, zum Beispiel `git tag v0.2.1 && git push origin v0.2.1`.
-3. GitHub Actions baut statische Binaries (musl), signiert das Manifest und legt das Release an. Siehe `.github/workflows/release.yml`.
+Requires the repository secret `RELEASE_SIGNING_KEY` (the Ed25519 private key matching `scripts/release_public.pem`). Forks use `NEXO_RELEASES_URL` and their own key.
 
-Einmalig nötig ist das Repository-Secret `RELEASE_SIGNING_KEY` mit dem privaten Ed25519-Schlüssel, der zu `scripts/release_public.pem` passt. Ohne diesen Schlüssel kann niemand Updates ausliefern, die bestehende Installationen annehmen. Bewahre ihn sicher auf und lade ihn nie ins Repository hoch.
+## Security
 
-Eigene Forks setzen `NEXO_RELEASES_URL=https://github.com/<konto>/<repo>/releases` (für Panel und Installer) und verwenden einen eigenen Schlüssel in `scripts/release_public.pem`.
-
-## Sicherheit
-
-Sicherheitslücken bitte nicht als öffentliches Issue melden. Nutze stattdessen die private Meldung unter **Security → Report a vulnerability** im Repository.
+Please report vulnerabilities privately via **Security → Report a vulnerability** – see [SECURITY.md](SECURITY.md).

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="__LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,9 +8,11 @@
 <meta property="og:title" content="NexoraGamePanel – das freie Gameserver-Panel">
 <meta property="og:description" content="Über 70 Spiele fertig dabei, ohne Docker, mit Design-Studio, Kundenbereich, Backups und API. Open Source (AGPL-3.0).">
 <meta property="og:type" content="website">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="__ROOT__favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="de" href="https://nexoragamepanel.com/">
+<link rel="alternate" hreflang="en" href="https://nexoragamepanel.com/en/">
 <style>
-@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/InterVariable.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url("__ROOT__fonts/InterVariable.woff2") format("woff2")}
 :root{--bg:#0c0d10;--surface:#131418;--surface2:#1a1c21;--line:#24262d;--fg:#ececef;--muted:#8b8d98;--accent:#8b5cf6;--accent2:#a78bfa;--ok:#3ecf8e;--r:12px}
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
@@ -26,6 +28,7 @@ header .wrap{display:flex;align-items:center;gap:24px;height:64px}
 .brand{font-weight:650}.brand b{color:var(--muted);font-weight:500}
 nav{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--muted)}
 nav a:hover{color:var(--fg)}
+nav a.lang{border:1px solid var(--line);border-radius:7px;padding:2px 8px;font-size:12px;font-weight:600}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:9px;font-weight:600;font-size:15px;transition:background .15s,border-color .15s}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.primary:hover{background:#7646e8}
@@ -117,12 +120,14 @@ footer a:hover{color:var(--fg)}
 <body>
 <header>
   <div class="wrap">
-    <a class="brand" href="#"><img src="mark.svg" alt=""><span>Nexora<b>GamePanel</b></span></a>
+    <a class="brand" href="#"><img src="__ROOT__mark.svg" alt=""><span>Nexora<b>GamePanel</b></span></a>
     <nav>
       <a href="#funktionen">Funktionen</a>
       <a href="#spiele">Spiele</a>
-      <a href="#designs">Designs</a>
-      <a href="#installation">Installation</a>
+      <a href="#umzug">Umstieg</a>
+      <a href="__DOCS__index.html">Doku</a>
+      <a href="__DOCS__changelog.html">Changelog</a>
+      <a href="__OTHER_LANG_URL__" hreflang="__OTHER_LANG__" class="lang">__OTHER_LANG_LABEL__</a>
     </nav>
     <a class="btn ghost small" href="https://github.com/NexoraHost/nexoragamepanel"><svg class="i" data-i="ui_github"></svg>GitHub</a>
   </div>
@@ -183,6 +188,23 @@ footer a:hover{color:var(--fg)}
     </div>
   </section>
 
+  <section id="umzug">
+    <div class="wrap oss">
+      <div>
+        <p class="eyebrow">Umstieg</p>
+        <h2>Von Pterodactyl oder Pelican in einer Stunde</h2>
+        <p class="sub" style="margin-bottom:22px">Die eingebaute Umzugshilfe übernimmt Benutzer, Eggs, Server und ihre Dateien direkt aus deinem bisherigen Panel. Das alte Panel bleibt unverändert – teste in Ruhe und schalte erst um, wenn alles läuft.</p>
+        <a class="btn ghost" href="__DOCS__pterodactyl.html"><svg class="i" data-i="ui_arrow"></svg>Anleitung zum Umzug</a>
+      </div>
+      <ul>
+        <li><svg class="i" data-i="ui_check"></svg>Benutzer mit E-Mail-Link zum neuen Passwort</li>
+        <li><svg class="i" data-i="ui_check"></svg>Eggs werden zu Gems – oder du nimmst die mitgelieferten</li>
+        <li><svg class="i" data-i="ui_check"></svg>Server samt Welten und Dateien, Node für Node</li>
+        <li><svg class="i" data-i="ui_check"></svg>Beliebig oft wiederholbar, Übernommenes wird übersprungen</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="installation">
     <div class="wrap">
       <p class="eyebrow">Installation</p>
@@ -217,7 +239,9 @@ footer a:hover{color:var(--fg)}
 
 <footer>
   <div class="wrap">
-    <span class="brand" style="font-size:15px"><img src="mark.svg" alt="" style="width:22px;height:22px"><span>Nexora<b>GamePanel</b></span></span>
+    <span class="brand" style="font-size:15px"><img src="__ROOT__mark.svg" alt="" style="width:22px;height:22px"><span>Nexora<b>GamePanel</b></span></span>
+    <a href="__DOCS__index.html">Doku</a>
+    <a href="__DOCS__changelog.html">Changelog</a>
     <a href="https://github.com/NexoraHost/nexoragamepanel">GitHub</a>
     <a href="https://github.com/NexoraHost/nexoragamepanel/releases">Releases</a>
     <a href="https://github.com/NexoraHost/nexoragamepanel/issues">Fehler melden</a>
@@ -230,7 +254,7 @@ footer a:hover{color:var(--fg)}
 <script>
 const FEATURES = [
   ['ui_cpu', 'Ohne Docker', 'Gameserver laufen direkt mit crun und cgroups v2 – weniger Overhead, mehr Server pro Maschine.'],
-  ['ui_box', '70+ Spiele dabei', 'Minecraft, ARK, Rust, Palworld, Valheim, CS2, DayZ und viele mehr – fertig zum Übernehmen.'],
+  ['ui_box', '70+ Spiele dabei', 'Minecraft, ARK, Rust, Palworld, Valheim, DayZ und viele mehr – fertig zum Übernehmen.'],
   ['ui_palette', 'Design-Studio', 'Farben, Stile, Logos, Startseite aus Bausteinen – mit Live-Vorschau und fertigen Designs.'],
   ['ui_shield', 'Abgeschottet', 'Jeder Kunde in eigenem Netz und Namespace, 2FA, Login-Warnungen und Schutz vor Shell-Tricks.'],
   ['ui_cloud', 'Backups', 'Automatische Backups mit zstd, lokal oder auf S3, plus tägliche Sicherung der Panel-Datenbank.'],
@@ -254,13 +278,15 @@ function renderShots() {
   const draw = () => {
     const [id, label, alt] = SHOTS.find((x) => x[0] === cur)
     const phone = id === 'kunde_mobile'
-    document.getElementById('shot').innerHTML = `<div class="frame${phone ? ' phone' : ''}"><div class="bar"><i></i><i></i><i></i><span>demo.nexoragamepanel.com</span></div><img src="img/${id}.webp" alt="${esc(alt)}" loading="lazy" width="${phone ? 390 : 1440}" height="${phone ? 844 : 900}"></div>`
+    document.getElementById('shot').innerHTML = `<div class="frame${phone ? ' phone' : ''}"><div class="bar"><i></i><i></i><i></i><span>demo.nexoragamepanel.com</span></div><img src="__ROOT__img/${id}.webp" alt="${esc(alt)}" loading="lazy" width="${phone ? 390 : 1440}" height="${phone ? 844 : 900}"></div>`
     document.querySelectorAll('#shot-tabs .chip').forEach((b) => b.classList.toggle('on', b.dataset.s === cur))
   }
   document.getElementById('shot-tabs').innerHTML = SHOTS.map(([id, label]) => `<button class="chip" data-s="${id}">${label}</button>`).join('')
   document.getElementById('shot-tabs').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { cur = b.dataset.s; draw() } }
   draw()
 }
+const CAT = __CATS__
+const catName = (c) => CAT[c] || c
 let ICONS = {}
 const svg = (name, extra = '') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${ICONS[name] || ''}</svg>`
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -284,10 +310,10 @@ function renderGames(games) {
     document.getElementById('games').innerHTML = list.map((g) => {
       const m = g.icon.match(/^builtin:([a-z0-9]+):(#[0-9a-fA-F]{6})$/)
       const [name, color] = m && ICONS[m[1]] ? [m[1], m[2]] : ['gamepad', '#a855f7']
-      return `<div class="game" title="${esc(g.description)}"><span class="gi" style="background:color-mix(in srgb,${color} 16%,transparent);color:${color}">${svg(name, 'style="width:20px;height:20px"')}</span><span><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span></div>`
+      return `<div class="game" title="${esc(g.description)}"><span class="gi" style="background:color-mix(in srgb,${color} 16%,transparent);color:${color}">${svg(name, 'style="width:20px;height:20px"')}</span><span><b>${esc(g.name)}</b><small>${esc(catName(g.category))}</small></span></div>`
     }).join('')
   }
-  document.getElementById('cats').innerHTML = cats.map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')
+  document.getElementById('cats').innerHTML = cats.map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c === 'Alle' ? 'Alle' : catName(c))}</button>`).join('')
   document.getElementById('cats').onclick = (e) => {
     const b = e.target.closest('[data-c]'); if (!b) return
     cat = b.dataset.c
@@ -317,7 +343,7 @@ document.addEventListener('click', (e) => {
   const old = b.innerHTML; b.innerHTML = svg('ui_check') + (old.includes('Kopieren') ? 'Kopiert' : ''); setTimeout(() => { b.innerHTML = old }, 1400)
 })
 
-Promise.all([fetch('icons.json').then((r) => r.json()), fetch('data.json').then((r) => r.json())]).then(([icons, data]) => {
+Promise.all([fetch('__ROOT__icons.json').then((r) => r.json()), fetch('__ROOT__data.json').then((r) => r.json())]).then(([icons, data]) => {
   ICONS = icons
   fillIcons(); renderShots(); renderFeatures(); renderGames(data.games); renderThemes(data.themes)
   document.getElementById('n-games').textContent = data.games.length

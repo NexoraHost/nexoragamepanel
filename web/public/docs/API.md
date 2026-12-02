@@ -4,11 +4,9 @@ Mit der API verbindest du das Panel mit deiner Webseite oder deinem Shop. Sie nu
 Endpunkte und Prüfungen wie die Weboberfläche** – alles, was ein Admin im Panel kann, kann deine
 Webseite per API.
 
-| Paket | Enthalten |
-|---|---|
-| **Basic** | keine API |
-| **Pro** | Verwaltungs-API (Kunden, Server, Nodes, Gems), Login-Links, Webhooks |
-| **Headless** | zusätzlich: Server im Namen der Kunden steuern (Power, Konsole, Dateien, Variablen, SFTP), Kunden-Login abschaltbar |
+Enthalten sind die Verwaltungs-API (Kunden, Server, Nodes, Gems), Login-Links, Webhooks und die
+Steuerung einzelner Server im Namen der Kunden (Power, Konsole, Dateien, Variablen, SFTP). Den
+Kunden-Login im Panel kannst du abschalten, wenn deine Kunden nur über deine Webseite arbeiten.
 
 ## Anmeldung
 
@@ -351,7 +349,7 @@ Ankündigungen, Plugin-Quellen und Upgrade-Link ändern. Login-Links gibt es nur
 festgehalten: Nach einem Neustart des Panels werden Umzüge sauber zurückgerollt bzw. abgeschlossen und Zeitpläne
 setzen nach der Wartezeit fort.
 
-## Server steuern (Paket Headless)
+## Server steuern im Namen der Kunden
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -413,7 +411,7 @@ POST /api/servers/{id}/sftp-password
 
 Das Passwort gilt nur für diesen Server. Ein neuer Aufruf erzeugt ein neues Passwort (das alte wird ungültig).
 
-## Bausteine: Konsole & Dateimanager einbetten (Paket Headless)
+## Bausteine: Konsole & Dateimanager einbetten
 
 Fertige Oberflächen für deinen Kundenbereich – ohne eigene Programmierung, im Design deines Panels
 (Farben, Ecken, Schrift aus *Design*). Sie laufen in einem abgeschotteten Bereich (Shadow DOM) und
