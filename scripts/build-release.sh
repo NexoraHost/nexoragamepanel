@@ -11,6 +11,8 @@
 #
 # Ohne RELEASE_KEY wird unsigniert gebaut (nur zum Testen – der Installer lehnt das ab).
 set -euo pipefail
+# Feste Rechte für alles, was ins Paket kommt (unabhängig von der Umgebung, z. B. GitHub Actions).
+umask 022
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mkdir -p "${1:-$ROOT/dist-release}" && cd "${1:-$ROOT/dist-release}" && pwd)"
@@ -66,6 +68,8 @@ cp -r "$ROOT/web/dist" "$STAGE/panel/web"
 find "$STAGE/panel/web" -type f ! -name index.html \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' -o -name '*.md' -o -name '*.txt' \) -size +1k \
   -exec gzip -9 -k -n {} \; -exec zstd -19 -q -k {} \;
 cp "$BIN/nexo-node" "$STAGE/node/"
+# Lesbar für alle, ausführbar wo nötig – das Panel läuft als eigener Benutzer, nicht als root.
+chmod -R u+rwX,go+rX,go-w "$STAGE/panel" "$STAGE/node"
 PANEL_TGZ="ngp-panel-$VERSION-linux-amd64.tar.gz"
 NODE_TGZ="ngp-node-$VERSION-linux-amd64.tar.gz"
 rm -f "$OUT"/ngp-*.tar.gz "$OUT"/manifest.* "$OUT"/install.sh

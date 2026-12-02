@@ -132,6 +132,8 @@ install_component() { # install_component panel|node → setzt $PREFIX/<comp>/cu
   dest="$PREFIX/$comp/$RELEASE_VERSION"
   rm -rf "$dest.new"; mkdir -p "$dest.new"
   tar -xzf "$TMP/$file" -C "$dest.new"
+  # Rechte vereinheitlichen (Panel läuft als eigener Benutzer und muss Programm und Weboberfläche lesen können).
+  chmod -R u+rwX,go+rX,go-w "$dest.new"
   rm -rf "$dest"; mv "$dest.new" "$dest"
   ln -sfn "$dest" "$PREFIX/$comp/current"
   ln -sfn "$PREFIX/$comp/current/nexo-$comp" "$BIN/nexo-$comp"

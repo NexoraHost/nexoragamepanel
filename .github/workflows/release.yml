@@ -49,8 +49,7 @@ jobs:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           [ -n "$RELEASE_SIGNING_KEY" ] || { echo "Secret RELEASE_SIGNING_KEY fehlt"; exit 1; }
-          umask 077
-          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/release.pem"
+          (umask 077; printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/release.pem")
           RELEASE_KEY="$RUNNER_TEMP/release.pem" scripts/build-release.sh "$RUNNER_TEMP/out"
           rm -f "$RUNNER_TEMP/release.pem"
 
