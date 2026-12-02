@@ -12,24 +12,46 @@ Lizenz: [AGPL-3.0](LICENSE). Du darfst es frei nutzen, verändern und weitergebe
 
 ## Installation
 
-Voraussetzungen: Debian 12+ oder Ubuntu 22.04+, root-Zugang, cgroups v2. Für das Panel brauchst du außerdem eine Domain, deren A-Eintrag auf den Server zeigt.
+Du brauchst:
+
+- einen Server mit **Debian 12** oder neuer bzw. **Ubuntu 22.04** oder neuer und root-Zugang
+- eine **Domain** (z. B. `panel.deine-firma.de`), deren A-Eintrag auf die IP dieses Servers zeigt
+
+### 1. Panel installieren
+
+Als root auf dem Server ausführen:
 
 ```bash
-# Panel: installiert alles, danach Einrichtung im Browser (Code steht im Terminal)
 curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash
 ```
 
-```bash
-# Node: Befehl mit Einmal-Link aus dem Panel (Nodes → „Node hinzufügen“)
-curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- node --join https://panel.example.com/api/join/…
-```
+Am Ende zeigt das Terminal eine Adresse und einen **Einrichtungscode**. Öffne die Adresse im Browser, gib den Code ein und folge dem Assistenten:
+
+1. Domain eintragen
+2. Administrator anlegen
+3. Fertig – das Panel holt sich automatisch ein SSL-Zertifikat
+
+Code vergessen? Einen neuen gibt es als root mit `nexoforge-setup-code`.
+
+### 2. Gameserver-Node hinzufügen
+
+Im Panel unter **Nodes → Node hinzufügen** bekommst du einen fertigen Befehl mit einem Einmal-Link. Diesen Befehl als root auf dem Gameserver ausführen. Er sieht so aus:
 
 ```bash
-# Ohne Browser, inkl. SSL-Zertifikat (optional --node: Gameserver auf demselben Server)
-curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- panel --domain panel.example.com --email admin@example.com
+curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- node --join https://panel.deine-firma.de/api/join/…
 ```
 
-Der Einrichtungsassistent prüft, ob die Domain auf den Server zeigt. Danach richtet ein root-Helfer Caddy mit einem Let's-Encrypt-Zertifikat ein. Einen neuen Einrichtungscode bekommst du als root mit `nexoforge-setup-code`.
+Der Node meldet sich danach von selbst im Panel.
+
+### Alles auf einem Server
+
+Panel und Gameserver auf derselben Maschine, ganz ohne Browser-Assistent. Ersetze Domain und E-Mail durch deine eigenen:
+
+```bash
+curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- panel --domain panel.deine-firma.de --email admin@deine-firma.de --node
+```
+
+Das Admin-Passwort steht am Ende im Terminal.
 
 ## Updates
 
