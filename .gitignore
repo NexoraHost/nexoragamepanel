@@ -7,3 +7,4 @@ node_modules/
 .env
 *.pem
 !/scripts/release_public.pem
+/_site/

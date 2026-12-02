@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexoraGamePanel – das freie Gameserver-Panel</title>
+<meta name="description" content="Freies Open-Source-Gameserver-Panel für Hoster und Communities: über 70 Spiele fertig dabei, ohne Docker, mit Design-Studio, Kundenbereich, Backups und API. AGPL-3.0.">
+<meta property="og:title" content="NexoraGamePanel – das freie Gameserver-Panel">
+<meta property="og:description" content="Über 70 Spiele fertig dabei, ohne Docker, mit Design-Studio, Kundenbereich, Backups und API. Open Source (AGPL-3.0).">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0b0a12;--surface:#13111d;--surface2:#1b1828;--line:#2b2640;--fg:#efeaf8;--muted:#9b94b0;--accent:#a855f7;--accent2:#d946ef;--ok:#4ade80;--r:14px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+/* Kopf */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:24px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.01em}
+.brand img{width:30px;height:30px}
+.brand b{background:linear-gradient(90deg,#9b30ff,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--muted)}
+nav a:hover{color:var(--fg)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:650;font-size:15px;transition:transform .15s,filter .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 10px 30px -12px var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border:1px solid var(--line);background:var(--surface)}
+.btn.ghost:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.btn.small{padding:7px 13px;font-size:14px}
+@media(max-width:760px){nav{display:none}header .btn.small{margin-left:auto}}
+/* Hero */
+.hero{position:relative;padding:96px 0 72px;overflow:hidden;text-align:center}
+.hero::before{content:"";position:absolute;inset:-200px 0 auto;height:700px;background:radial-gradient(600px 300px at 30% 30%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 70%),radial-gradient(520px 280px at 72% 20%,color-mix(in srgb,var(--accent2) 22%,transparent),transparent 70%);pointer-events:none}
+.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(to right,color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:13px;color:var(--muted)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+h1{font-size:clamp(38px,6.2vw,68px);line-height:1.05;letter-spacing:-.035em;margin:22px auto 18px;max-width:880px;font-weight:850}
+h1 span{background:linear-gradient(90deg,#c76bff,#d946ef 60%,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,2vw,20px);color:var(--muted);max-width:680px;margin:0 auto}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:34px 0 28px}
+.cmd{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto;padding:12px 12px 12px 18px;border:1px solid var(--line);border-radius:12px;background:#07060c;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:left}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;color:#d9d2ea;scrollbar-width:none}
+.cmd code::before{content:"$ ";color:var(--accent)}
+.copy{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);border-radius:8px;padding:7px 11px;font:600 13px system-ui,sans-serif;cursor:pointer}
+.copy:hover{border-color:var(--accent)}
+.facts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px;margin-top:30px;color:var(--muted);font-size:14px}
+.facts b{color:var(--fg)}
+/* Abschnitte */
+section{padding:80px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.eyebrow{display:flex;align-items:center;gap:10px;font:600 12px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.eyebrow::before{content:"";width:18px;height:1px;background:var(--accent)}
+h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.025em;line-height:1.15;margin:12px 0 12px;font-weight:800}
+.sub{color:var(--muted);max-width:640px;margin-bottom:38px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px;transition:border-color .2s,transform .2s}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));transform:translateY(-2px)}
+.card h3{font-size:17px;margin:14px 0 6px}
+.card p{color:var(--muted);font-size:14.5px}
+.ic{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+/* Spiele */
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px;align-items:center}
+.search{display:flex;align-items:center;gap:8px;flex:1;min-width:220px;max-width:360px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted)}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--fg);font:inherit;padding:10px 0}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:99px;padding:6px 13px;font:500 13px system-ui,sans-serif;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.games{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.game{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.game .gi{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;flex-shrink:0}
+.game b{display:block;font-size:14.5px;line-height:1.3}
+.game small{color:var(--muted);font-size:12px}
+.count{color:var(--muted);font-size:14px;margin-left:auto}
+/* Designs */
+.themes{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.theme{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.tprev{height:112px;padding:12px;display:flex;gap:8px}
+.tside{width:30px;border-radius:7px}
+.tmain{flex:1;display:flex;flex-direction:column;gap:7px}
+.tcard{flex:1;border-radius:7px;padding:9px}
+.tline{height:6px;border-radius:9px}
+.tbtn{height:16px;width:58px;align-self:flex-end}
+.theme .tx{padding:11px 13px 13px}
+.theme b{font-size:14.5px}
+.theme p{color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:3px}
+/* Schritte */
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.step{counter-increment:s;position:relative;padding-top:52px}
+.step::before{content:counter(s);position:absolute;top:20px;left:22px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font:700 13px system-ui}
+.step .cmd{margin:14px 0 0;font-size:12.5px}
+.steps{counter-reset:s}
+/* OSS */
+.oss{display:grid;gap:24px;grid-template-columns:1.2fr 1fr;align-items:center}
+@media(max-width:860px){.oss{grid-template-columns:1fr}}
+.oss ul{list-style:none;padding:0;display:grid;gap:10px}
+.oss li{display:flex;gap:10px;color:var(--muted)}
+.oss li svg{color:var(--ok);margin-top:4px}
+footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center}
+footer a:hover{color:var(--fg)}
+.demo-off{opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="mark.svg" alt=""><span>Nexora<b>GamePanel</b></span></a>
+    <nav>
+      <a href="#funktionen">Funktionen</a>
+      <a href="#spiele">Spiele</a>
+      <a href="#designs">Designs</a>
+      <a href="#installation">Installation</a>
+    </nav>
+    <a class="btn ghost small" href="https://github.com/NexoraHost/nexoragamepanel"><svg class="i" data-i="ui_github"></svg>GitHub</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <span class="pill"><i></i>Open Source · AGPL-3.0 · kostenlos</span>
+      <h1>Das freie Gameserver-Panel <span>für Hoster und Communities</span></h1>
+      <p class="lead">Über 70 Spiele direkt dabei, ohne Docker, mit eigenem Design, Kundenbereich, Backups und API. Ein Befehl – und dein Panel läuft.</p>
+      <div class="cta">
+        <a class="btn primary" id="demo-btn" href="https://demo.nexoragamepanel.com"><svg class="i" data-i="ui_play"></svg>Live-Demo ansehen</a>
+        <a class="btn ghost" href="https://github.com/NexoraHost/nexoragamepanel"><svg class="i" data-i="ui_github"></svg>Quellcode auf GitHub</a>
+      </div>
+      <div class="cmd"><code id="cmd-main">curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash</code><button class="copy" data-copy="cmd-main"><svg class="i" data-i="ui_copy"></svg>Kopieren</button></div>
+      <div class="facts"><span><b id="n-games">70+</b> Spiele</span><span><b id="n-themes">10</b> Designs</span><span><b>Rust</b> + React</span><span><b>Deutsch</b> &amp; Englisch</span></div>
+    </div>
+  </div>
+
+  <section id="funktionen">
+    <div class="wrap">
+      <p class="eyebrow">Funktionen</p>
+      <h2>Alles, was ein Gameserver-Hoster braucht</h2>
+      <p class="sub">Gebaut für den echten Hosting-Betrieb mit vielen Kunden auf denselben Maschinen – schnell, abgeschottet und anpassbar.</p>
+      <div class="grid" id="features"></div>
+    </div>
+  </section>
+
+  <section id="spiele">
+    <div class="wrap">
+      <p class="eyebrow">Spiele</p>
+      <h2>Fertig eingerichtete Spiele</h2>
+      <p class="sub">Jedes Spiel kommt als „Gem“ mit Installation, Startbefehl und Einstellungen – im Panel mit einem Klick übernehmen. Pterodactyl-Eggs lassen sich zusätzlich importieren.</p>
+      <div class="tools">
+        <label class="search"><svg class="i" data-i="ui_search"></svg><input id="q" placeholder="Spiel suchen …" aria-label="Spiel suchen"></label>
+        <div id="cats" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="games" id="games"></div>
+    </div>
+  </section>
+
+  <section id="designs">
+    <div class="wrap">
+      <p class="eyebrow">Design-Studio</p>
+      <h2>Dein Panel, deine Marke</h2>
+      <p class="sub">Farben, Karten, Buttons, Menüleiste, Hintergrund, Logos und die Startseite deiner Kunden – mit Live-Vorschau der echten Seiten. Fertige Designs mit einem Klick, eigene als Datei teilen.</p>
+      <div class="themes" id="themes"></div>
+    </div>
+  </section>
+
+  <section id="installation">
+    <div class="wrap">
+      <p class="eyebrow">Installation</p>
+      <h2>In wenigen Minuten startklar</h2>
+      <p class="sub">Debian 12+ oder Ubuntu 22.04+, root-Zugang und eine Domain, die auf den Server zeigt. Updates kommen signiert aus GitHub – per Klick im Panel.</p>
+      <div class="steps">
+        <div class="card step"><h3>Panel installieren</h3><p>Als root auf dem Panel-Server. Danach im Browser Domain und Administrator festlegen – das SSL-Zertifikat holt sich das Panel selbst.</p><div class="cmd"><code id="cmd-1">curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash</code><button class="copy" data-copy="cmd-1"><svg class="i" data-i="ui_copy"></svg></button></div></div>
+        <div class="card step"><h3>Node hinzufügen</h3><p>Im Panel unter <b>Nodes → Node hinzufügen</b> steht ein fertiger Befehl mit Einmal-Link. Auf dem Gameserver ausführen – fertig.</p><div class="cmd"><code>… install.sh | bash -s -- node --join &lt;Link aus dem Panel&gt;</code></div></div>
+        <div class="card step"><h3>Spiele übernehmen</h3><p>Unter <b>Gems → Mitgelieferte Gems</b> die gewünschten Spiele übernehmen, Server anlegen und deinen Kunden zuweisen.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap oss">
+      <div>
+        <p class="eyebrow">Open Source</p>
+        <h2>Frei – und bleibt es</h2>
+        <p class="sub" style="margin-bottom:22px">NexoraGamePanel steht unter der AGPL-3.0. Du darfst es nutzen, verändern und weitergeben. Wer eine veränderte Version für andere betreibt, legt seine Änderungen ebenfalls offen.</p>
+        <a class="btn primary" href="https://github.com/NexoraHost/nexoragamepanel"><svg class="i" data-i="ui_github"></svg>Mitmachen auf GitHub</a>
+      </div>
+      <ul>
+        <li><svg class="i" data-i="ui_check"></svg>Keine Lizenzschlüssel, keine Limits bei Nodes oder Servern</li>
+        <li><svg class="i" data-i="ui_check"></svg>Signierte Releases – Updates per Klick im Panel</li>
+        <li><svg class="i" data-i="ui_check"></svg>Neue Spiele und Designs per Pull Request für alle</li>
+        <li><svg class="i" data-i="ui_check"></svg>Keine Daten an Dritte: keine fremden Schriften, Skripte oder Tracker</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand" style="font-size:15px"><img src="mark.svg" alt="" style="width:22px;height:22px"><span>Nexora<b>GamePanel</b></span></span>
+    <a href="https://github.com/NexoraHost/nexoragamepanel">GitHub</a>
+    <a href="https://github.com/NexoraHost/nexoragamepanel/releases">Releases</a>
+    <a href="https://github.com/NexoraHost/nexoragamepanel/issues">Fehler melden</a>
+    <span style="margin-left:auto"></span>
+    <a href="https://nexorahost.com/impressum">Impressum</a>
+    <a href="https://nexorahost.com/Datenschutz">Datenschutz</a>
+  </div>
+</footer>
+
+<script>
+const FEATURES = [
+  ['ui_cpu', 'Ohne Docker', 'Gameserver laufen direkt mit crun und cgroups v2 – weniger Overhead, mehr Server pro Maschine.'],
+  ['ui_box', '70+ Spiele dabei', 'Minecraft, ARK, Rust, Palworld, Valheim, CS2, DayZ und viele mehr – fertig zum Übernehmen.'],
+  ['ui_palette', 'Design-Studio', 'Farben, Stile, Logos, Startseite aus Bausteinen – mit Live-Vorschau und fertigen Designs.'],
+  ['ui_shield', 'Abgeschottet', 'Jeder Kunde in eigenem Netz und Namespace, 2FA, Login-Warnungen und Schutz vor Shell-Tricks.'],
+  ['ui_cloud', 'Backups', 'Automatische Backups mit zstd, lokal oder auf S3, plus tägliche Sicherung der Panel-Datenbank.'],
+  ['ui_users', 'Kundenbereich', 'Konsole, Dateimanager, SFTP, Subuser, Datenbanken, Zeitpläne, Mods und Spielwechsel.'],
+  ['ui_plug', 'API & Shop', 'REST-API, Webhooks, Login-Links und ein WHMCS-Modul für deinen Shop.'],
+  ['ui_import', 'Pterodactyl-Eggs', 'Vorhandene Eggs importieren und als Gem weiterverwenden – ohne Umbau.'],
+  ['ui_refresh', 'Updates per Klick', 'Panel und Nodes aktualisieren sich signiert aus GitHub; laufende Server bleiben online.'],
+  ['ui_terminal', 'Ein Befehl', 'Installer richtet PostgreSQL, Caddy mit SSL und den Update-Dienst automatisch ein.'],
+  ['ui_layout', 'Mehrere Nodes', 'Automatische Platzierung nach RAM, CPU-Klasse und Ports, Umzug von Servern zwischen Nodes.'],
+  ['ui_lang', 'Deutsch & Englisch', 'Komplett zweisprachig, Kunden wählen ihre Sprache selbst.'],
+]
+let ICONS = {}
+const svg = (name, extra = '') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${ICONS[name] || ''}</svg>`
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+function fillIcons() {
+  document.querySelectorAll('svg[data-i]').forEach((el) => { el.setAttribute('viewBox', '0 0 24 24'); el.innerHTML = ICONS[el.dataset.i] || '' })
+}
+
+function renderFeatures() {
+  document.getElementById('features').innerHTML = FEATURES.map(([i, t, d]) => `<div class="card"><span class="ic">${svg(i, 'style="width:22px;height:22px"')}</span><h3>${t}</h3><p>${d}</p></div>`).join('')
+}
+
+function renderGames(games) {
+  const cats = ['Alle', ...[...new Set(games.map((g) => g.category))].sort((a, b) => games.filter((g) => g.category === b).length - games.filter((g) => g.category === a).length)]
+  let cat = 'Alle'
+  const q = document.getElementById('q')
+  const draw = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean)
+    const list = games.filter((g) => (cat === 'Alle' || g.category === cat) && words.every((w) => (g.name + ' ' + g.category).toLowerCase().includes(w)))
+    document.getElementById('count').textContent = `${list.length} von ${games.length}`
+    document.getElementById('games').innerHTML = list.map((g) => {
+      const m = g.icon.match(/^builtin:([a-z0-9]+):(#[0-9a-fA-F]{6})$/)
+      const [name, color] = m && ICONS[m[1]] ? [m[1], m[2]] : ['gamepad', '#a855f7']
+      return `<div class="game" title="${esc(g.description)}"><span class="gi" style="background:color-mix(in srgb,${color} 16%,transparent);color:${color}">${svg(name, 'style="width:20px;height:20px"')}</span><span><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span></div>`
+    }).join('')
+  }
+  document.getElementById('cats').innerHTML = cats.map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')
+  document.getElementById('cats').onclick = (e) => {
+    const b = e.target.closest('[data-c]'); if (!b) return
+    cat = b.dataset.c
+    document.querySelectorAll('#cats .chip').forEach((x) => x.classList.toggle('on', x.dataset.c === cat))
+    draw()
+  }
+  q.oninput = draw
+  draw()
+}
+
+function renderThemes(themes) {
+  document.getElementById('themes').innerHTML = themes.map((t) => {
+    const s = t.style, c = s.colors || {}, a = c.accent || '#a855f7', a2 = s.accent2 || a
+    const bg = s.app_background === 'gradient' ? `radial-gradient(160px 90px at 10% 0%, ${a}55, transparent),radial-gradient(160px 90px at 100% 0%, ${a2}44, transparent),${c.bg}`
+      : s.app_background === 'dots' ? `radial-gradient(${c.muted}55 1px, transparent 1.3px) 0 0/10px 10px, ${c.bg}`
+      : s.app_background === 'grid' ? `linear-gradient(to right, ${c.line}88 1px, transparent 1px) 0 0/14px 14px, linear-gradient(to bottom, ${c.line}88 1px, transparent 1px) 0 0/14px 14px, ${c.bg}` : c.bg
+    const side = ['accent', 'gradient'].includes(s.header_style) ? `linear-gradient(180deg, ${a}, ${s.header_style === 'gradient' ? a2 : a})` : c.surface
+    const card = `background:${s.card_style === 'glass' ? c.surface + 'b0' : c.surface};border:1px solid ${s.card_style === 'flat' || s.card_style === 'elevated' ? 'transparent' : c.line};${s.card_style === 'elevated' ? 'box-shadow:0 8px 18px -8px rgb(0 0 0/.55);' : ''}`
+    const btn = s.button_style === 'gradient' ? `background:linear-gradient(135deg, ${a}, ${a2})` : s.button_style === 'outline' ? `box-shadow:inset 0 0 0 2px ${a}` : s.button_style === 'soft' ? `background:${a}33` : `background:${a}`
+    return `<div class="theme"><div class="tprev" style="background:${bg}"><div class="tside" style="background:${side};border:1px solid ${c.line}"></div><div class="tmain"><div class="tcard" style="${card}"><div class="tline" style="background:${c.fg};width:70%;opacity:.85"></div><div class="tline" style="background:${c.muted};width:40%;margin-top:6px"></div></div><div class="tbtn" style="${btn};border-radius:${s.button_shape === 'pill' ? 99 : 5}px"></div></div></div><div class="tx"><b>${esc(t.name)}</b><p>${esc(t.description)}</p></div></div>`
+  }).join('')
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]'); if (!b) return
+  navigator.clipboard?.writeText(document.getElementById(b.dataset.copy).textContent)
+  const old = b.innerHTML; b.innerHTML = svg('ui_check') + (old.includes('Kopieren') ? 'Kopiert' : ''); setTimeout(() => { b.innerHTML = old }, 1400)
+})
+
+Promise.all([fetch('icons.json').then((r) => r.json()), fetch('data.json').then((r) => r.json())]).then(([icons, data]) => {
+  ICONS = icons
+  fillIcons(); renderFeatures(); renderGames(data.games); renderThemes(data.themes)
+  document.getElementById('n-games').textContent = data.games.length
+  document.getElementById('n-themes').textContent = data.themes.length
+}).catch(() => {})
+</script>
+</body>
+</html>
