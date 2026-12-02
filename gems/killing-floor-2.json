@@ -1,0 +1,219 @@
+{
+  "slug": "killing-floor-2",
+  "category": "Shooter",
+  "description": "Koop-Shooter, in dem bis zu sechs Spieler gemeinsam Wellen von mutierten Klonen, den Zeds, abwehren. Der Server aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+  "icon": "builtin:skull:#f87171",
+  "version": 1,
+  "updated_at": "2026-11-15T21:42:22.700636+01:00",
+  "gem": {
+    "icon": "builtin:skull:#f87171",
+    "name": "Killing Floor 2",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:debian",
+        "label": "SteamCMD (Debian)"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n##\n#\n# Variables\n# STEAM_USER, STEAM_PASS, STEAM_AUTH - Steam user setup. If a user has 2fa enabled it will most likely fail due to timeout. Leave blank for anon install.\n# WINDOWS_INSTALL - if it's a windows server you want to install set to 1\n# SRCDS_APPID - steam app id found here - https://developer.valvesoftware.com/wiki/Dedicated_Servers_List\n# SRCDS_BETAID - beta branch of a steam app. Leave blank to install normal branch\n# SRCDS_BETAPASS - password for a beta branch should one be required during private or closed testing phases.. Leave blank for no password.\n# INSTALL_FLAGS - Any additional SteamCMD  flags to pass during install.. Keep in mind that steamcmd auto update process in the docker image might overwrite or ignore these when it performs update on server boot.\n# AUTO_UPDATE - Adding this variable to the egg allows disabling or enabling automated updates on boot. Boolean value. 0 to disable and 1 to enable.\n#\n ##\n\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## add below your custom commands if needed\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "/home/container/Binaries/Win64/KFGameSteamServer.bin.x86_64 {{MAP_NAME}}?Port={{SERVER_PORT}}?QueryPort={{QUERY_PORT}}?AdminPassword={{ADMIN_PASS}}?Difficulty={{DIFFICULTY}}$( [ \"$WEB_ADMIN\" == \"true\" ] && printf %s '?WebAdminPort={{WEB_ADMIN_PORT}}' )",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "STEAM_USER",
+        "name": "Steam-Benutzername",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "STEAM_PASS",
+        "name": "Steam-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "STEAM_AUTH",
+        "name": "Steam-Guard-Code",
+        "rules": [
+          "nullable",
+          "string",
+          "max:6"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "string",
+          "in:232130"
+        ],
+        "default": "232130",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "EXTRA_FLAGS",
+        "name": "Zusätzliche Installationsoptionen",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "MAP_NAME",
+        "name": "Startkarte",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "kf-bioticslab",
+        "description": "Karte, die beim Serverstart geladen wird. Standard: kf-bioticslab.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Query-Port",
+        "rules": [
+          "required",
+          "numeric",
+          "max:65535"
+        ],
+        "default": "27015",
+        "description": "Port, über den Steam deinen Server abfragt. Standard: 27015.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "WEB_ADMIN",
+        "name": "Web-Admin (Beta)",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Schaltet die Weboberfläche zur Serververwaltung ein („true“) oder aus („false“, Standard).",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "ADMIN_PASS",
+        "name": "Admin-Passwort",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort für die Serververwaltung im Spiel und im Web-Admin.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "Killing Floor 2 Server",
+        "description": "So heißt dein Server in der Serverliste und im Spiel.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DIFFICULTY",
+        "name": "Schwierigkeitsgrad",
+        "rules": [
+          "required",
+          "numeric",
+          "in:0,1,2,3"
+        ],
+        "default": "0",
+        "description": "0 = Normal (Standard), 1 = Schwer, 2 = Selbstmörderisch, 3 = Hölle auf Erden.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WEB_ADMIN_PORT",
+        "name": "Web-Admin-Port",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "8089",
+        "description": "Port der Weboberfläche zur Serververwaltung. Standard: 8089.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neueste Version über Steam.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Koop-Shooter, in dem bis zu sechs Spieler gemeinsam Wellen von mutierten Klonen, den Zeds, abwehren. Der Server aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "bEnabled": "benabled={{server.build.env.WEB_ADMIN}}",
+          "ListenPort": "ListenPort={{server.build.env.WEB_ADMIN_PORT}}"
+        },
+        "path": "KFGame/Config/KFWeb.ini",
+        "parser": "file"
+      },
+      {
+        "find": {
+          "ServerName": "ServerName={{server.build.env.SERVER_NAME}}",
+          "AdminPassword": "AdminPassword={{server.build.env.ADMIN_PASS}}"
+        },
+        "path": "KFGame/Config/LinuxServer-KFGame.ini",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "DevOnline: Playfab server registered with lobby ID "
+    ],
+    "file_denylist": []
+  }
+}

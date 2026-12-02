@@ -1,0 +1,188 @@
+@import "tailwindcss";
+@source "../src";
+
+/* Standard-Design „Nexora“: Violett-Schwarz mit Logo-Violett, kantige Ecken. Betreiber überschreiben das per Branding. */
+@theme {
+  --color-bg: #0b0a12;
+  --color-surface: #13111d;
+  --color-surface-2: #1b1828;
+  --color-line: #2b2640;
+  --color-fg: #efeaf8;
+  --color-muted: #9b94b0;
+  --color-accent: #a855f7;
+  --color-accent-strong: #8f3fe0;
+  --color-on-accent: #ffffff;
+  --color-ok: #4ade80;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.3rem;
+  --radius-xl: 0.4rem;
+  --radius-2xl: 0.5rem;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-fg antialiased; }
+::selection { background: color-mix(in srgb, var(--color-accent) 40%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+
+@layer components {
+  /* Kleine Überschrift über Seitentiteln und Gruppen: Monospace, gesperrt, mit Akzent-Strich. */
+  .nf-eyebrow {
+    @apply flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted;
+  }
+  .nf-eyebrow::before {
+    content: "";
+    @apply h-px w-4 bg-accent;
+  }
+  /* Feines Raster als Hintergrund (Login, leere Flächen). */
+  .nf-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  /* Karten: leichte Kante oben, damit sie sich vom Hintergrund abheben. */
+  .nf-card {
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-fg) 4%, transparent);
+  }
+}
+
+/* Tabellen am Handy: jede Zeile als Karte, jede Zelle mit ihrer Spaltenüberschrift (data-label aus <Table>).
+   Absichtlich außerhalb der Layer, damit es die px-/py-Klassen der Zellen überstimmt. */
+@media (max-width: 767px) {
+  .nf-table thead { display: none; }
+  .nf-table, .nf-table tbody, .nf-table tr { display: block; width: 100%; }
+  .nf-table tr { padding: 0.75rem 1rem; }
+  .nf-table td:not(.hidden) { display: flow-root; padding: 0.25rem 0; text-align: right; }
+  /* Beschriftung links, Inhalt der Zelle bleibt zusammen rechts daneben. */
+  .nf-table td::before {
+    content: attr(data-label); float: left; margin-right: 1rem; text-align: left;
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.25rem; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--color-muted);
+  }
+  /* Erste Spalte = Titel der Karte, Spalten ohne Überschrift (Aktionen, Details) ohne Beschriftung. */
+  .nf-table td:first-child { text-align: left; padding-bottom: 0.5rem; }
+  .nf-table td:first-child::before, .nf-table td[data-label=""]::before, .nf-table td:not([data-label])::before { content: none; }
+  .nf-table td[colspan] { text-align: left; }
+}
+
+/* ======================================================================
+   Stil-Optionen aus „Einstellungen → Design“ (data-* auf <html>, gesetzt vom Panel).
+   Bewusst außerhalb der Layer, damit sie die Tailwind-Klassen überstimmen.
+   ====================================================================== */
+
+h1, h2, h3 { font-family: var(--font-heading, var(--font-sans)); }
+
+/* ---- Karten ---- */
+html[data-card="flat"] .nf-card { border-color: transparent; box-shadow: none; }
+html[data-card="elevated"] .nf-card {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 10px 30px -12px rgb(0 0 0 / 0.45);
+}
+html[data-card="elevated"][data-tone="light"]:not([data-theme="dark"]) .nf-card,
+html[data-card="elevated"][data-theme="light"] .nf-card { box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 10px 30px -14px rgb(15 23 42 / 0.18); }
+html[data-card="glass"] .nf-card {
+  background-color: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  border-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-fg) 8%, transparent), 0 10px 30px -18px rgb(0 0 0 / 0.5);
+}
+
+/* ---- Buttons ---- */
+html[data-buttons="gradient"] .nf-btn-primary {
+  background-image: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+  border: 0;
+}
+html[data-buttons="gradient"] .nf-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+html[data-buttons="soft"] .nf-btn-primary {
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+  box-shadow: none;
+}
+html[data-buttons="soft"] .nf-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 26%, transparent); }
+html[data-buttons="outline"] .nf-btn-primary {
+  background: transparent;
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+html[data-buttons="outline"] .nf-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+html[data-shape="pill"] .nf-btn { border-radius: 9999px; }
+
+/* ---- Seitenleiste / Kopfleiste ----
+   Farbige Varianten setzen die Farbvariablen innerhalb der Leiste neu – Text, Linien und
+   Hover-Flächen passen sich so automatisch an den farbigen Hintergrund an. */
+html[data-header="accent"] .nf-chrome,
+html[data-header="gradient"] .nf-chrome {
+  --color-fg: var(--color-on-accent);
+  --color-muted: color-mix(in srgb, var(--color-on-accent) 72%, transparent);
+  --color-line: color-mix(in srgb, var(--color-on-accent) 18%, transparent);
+  --color-surface-2: color-mix(in srgb, var(--color-on-accent) 14%, transparent);
+  --color-bg: color-mix(in srgb, var(--color-on-accent) 10%, transparent);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: transparent;
+}
+/* Innerhalb der farbigen Leiste: Akzent-Text (z. B. im Logo) in Schriftfarbe statt unsichtbar. */
+html[data-header="accent"] .nf-chrome *,
+html[data-header="gradient"] .nf-chrome * { --color-accent: var(--color-on-accent); }
+html[data-header="accent"] .nf-chrome .nf-brand-grad,
+html[data-header="gradient"] .nf-chrome .nf-brand-grad { background: none; color: var(--color-on-accent); opacity: 0.85; }
+html[data-header="gradient"] .nf-chrome { background: linear-gradient(135deg, var(--color-accent), var(--color-accent-2)); }
+html[data-header="gradient"] aside.nf-chrome { background: linear-gradient(180deg, var(--color-accent), var(--color-accent-2)); }
+html[data-header="accent"] .nf-chrome .nf-nav-active > svg,
+html[data-header="gradient"] .nf-chrome .nf-nav-active > svg { color: var(--color-on-accent); }
+html[data-header="accent"] .nf-chrome .nf-nav-active,
+html[data-header="gradient"] .nf-chrome .nf-nav-active { background: color-mix(in srgb, var(--color-on-accent) 20%, transparent); color: var(--color-on-accent); }
+html[data-header="transparent"] .nf-chrome {
+  background-color: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* ---- Aktiver Menüpunkt ---- */
+html[data-nav="solid"] .nf-nav-active { background: var(--color-accent); color: var(--color-on-accent); box-shadow: none; }
+html[data-nav="solid"] .nf-nav-active > svg { color: var(--color-on-accent); }
+html[data-nav="line"] .nf-nav-active { background: transparent; color: var(--color-accent); }
+
+/* ---- Hintergrund des Panels ---- */
+html[data-bg="gradient"] body {
+  background:
+    radial-gradient(1100px 600px at 8% -10%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 62%),
+    radial-gradient(900px 520px at 100% 0%, color-mix(in srgb, var(--color-accent-2) 16%, transparent), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+}
+html[data-bg="grid"] body {
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-line) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-line) 45%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-attachment: fixed;
+}
+html[data-bg="dots"] body {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-muted) 28%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+}
+html[data-bg="image"] body {
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-bg) calc(var(--bg-dim, 0.6) * 100%), transparent), color-mix(in srgb, var(--color-bg) calc(var(--bg-dim, 0.6) * 100%), transparent)),
+    var(--app-bg-image, none) center / cover no-repeat,
+    var(--color-bg);
+  background-attachment: fixed;
+}
+
+/* ---- Bewegung ---- */
+html[data-motion="on"] .nf-lift { transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }
+html[data-motion="on"] a:hover > .nf-lift, html[data-motion="on"] .nf-lift:hover { transform: translateY(-2px); }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .nf-lift { transition: none !important; transform: none !important; }
+}

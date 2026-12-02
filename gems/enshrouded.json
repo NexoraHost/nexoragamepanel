@@ -1,0 +1,159 @@
+{
+  "slug": "enshrouded",
+  "category": "Survival",
+  "description": "Survival-Rollenspiel mit Crafting, Basenbau und Kämpfen in einer Voxel-Welt. Windows-Server, läuft über Proton; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 8 GB RAM.",
+  "icon": "builtin:axe:#fb923c",
+  "version": 1,
+  "updated_at": "2026-11-19T23:03:04.60294+01:00",
+  "gem": {
+    "icon": "builtin:axe:#fb923c",
+    "name": "Enshrouded",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/steamcmd:proton",
+        "label": "Steam Proton"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\nclear\nRED='\\033[0;31m'\nGREEN='\\033[0;32m'\nYELLOW='\\033[1;33m'\nBLUE='\\033[0;34m'\nNC='\\033[0m'\n\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}Enshrouded  Installscript${NC}\"\necho -e \"${YELLOW}Egg by gOOvER | https://goover.dev${NC}\"r\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates jq dos2unix\n\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}download and install steamcmd. please wait...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\necho -e \"${GREEN}..done..${NC}\"\n\n## install game using steamcmd\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}install game using steamcmd. please wait...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) $( [[ \"${STEAM_SDK}\" == \"1\" ]] && printf %s '+app_update 1007' ) +app_update ${STEAM_APPID} $( [[ -z ${STEAM_BETAID} ]] || printf %s \"-beta ${STEAM_BETAID}\" ) $( [[ -z ${STEAM_BETAPASS} ]] || printf %s \"-betapassword ${STEAM_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\necho -e \"${GREEN}..done..${NC}\"\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n# add below your custom commands if needed\nFILE=$HOME/enshrouded_server.json\nif [ -f \"$FILE\" ]; then\n  echo -e \"${BLUE}-------------------------------------------------${NC}\"\n  echo -e \"${GREEN}enshrouded_server.json found.${NC}\"\n  echo -e \"${BLUE}-------------------------------------------------${NC}\"\nelse\n  echo -e \"${BLUE}-------------------------------------------------${NC}\"\n  echo -e \"${RED}No enshrouded_server.json found. Downloading default...${NC}\"\n  echo -e \"${BLUE}-------------------------------------------------${NC}\"\n  cd $HOME\n  curl -sSL -o enshrouded_server.json https://raw.githubusercontent.com/pelican-eggs/games-steamcmd/refs/heads/main/enshrouded/enshrouded_server.json\n  echo -e \"${GREEN}..done..${NC}\"\nfi\n\n## install end\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${GREEN}Installation completed...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"",
+      "entrypoint": "bash"
+    },
+    "startup": "proton run ./enshrouded_server.exe & ENS_PID=$! ; tail -c0 -F ./logs/enshrouded_server.log --pid=$ENS_PID",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "QUERY_PORT",
+        "name": "Steam-Abfrage-Port",
+        "rules": [
+          "required",
+          "numeric"
+        ],
+        "default": "15637",
+        "description": "Port für die Steam-Serverliste. Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Prüft beim Start auf Server-Updates und installiert sie. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "My Server",
+        "description": "Name, der in der Serverliste angezeigt wird.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Max. Spieler",
+        "rules": [
+          "required",
+          "numeric"
+        ],
+        "default": "24",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_NAME",
+        "name": "Name des Spielstands",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "DedicatedSaveMP",
+        "description": "Name der Speicherdatei des Servers.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "in:2278520"
+        ],
+        "default": "2278520",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WINDOWS_INSTALL",
+        "name": "Technische Einstellung",
+        "rules": [
+          "in:1"
+        ],
+        "default": "1",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "VALIDATE",
+        "name": "Server-Dateien prüfen",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Prüft beim Start alle Server-Dateien über Steam. Verlängert den Start, nur bei Problemen nutzen. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DIFFICULT_PRESET",
+        "name": "Schwierigkeitsgrad",
+        "rules": [
+          "required",
+          "string",
+          "in:Default,Relaxed,Hard,Survival,Custom"
+        ],
+        "default": "Default",
+        "description": "Voreinstellung für die Schwierigkeit, z. B. Default (Standard) oder eine leichtere/schwerere Stufe.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Survival-Rollenspiel mit Crafting, Basenbau und Kämpfen in einer Voxel-Welt. Windows-Server, läuft über Proton; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 8 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "name": "{{server.build.env.SRV_NAME}}",
+          "queryPort": "{{server.build.env.QUERY_PORT}}",
+          "slotCount": "{{server.build.env.MAX_PLAYERS}}",
+          "gameSettingsPreset": "{{server.build.env.DIFFICULT_PRESET}}"
+        },
+        "path": "enshrouded_server.json",
+        "parser": "json"
+      }
+    ],
+    "done_markers": [
+      "[Session] 'HostOnline' (up)!"
+    ],
+    "file_denylist": []
+  }
+}

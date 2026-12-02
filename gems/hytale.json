@@ -1,0 +1,258 @@
+{
+  "slug": "hytale",
+  "category": "Sandbox & Bauen",
+  "description": "Abenteuer- und Sandbox-Spiel mit RPG-Elementen, zufällig erzeugten Welten, Dungeons und Mods. Beim ersten Start ist eine Anmeldung mit Geräte-Code (OAuth) beim Hytale-Konto nötig; der Code erscheint in der Konsole. Empfohlen: mindestens 4 GB RAM.",
+  "icon": "builtin:swords:#f97316",
+  "version": 1,
+  "updated_at": "2026-11-29T22:04:55.172557+01:00",
+  "gem": {
+    "icon": "builtin:swords:#f97316",
+    "name": "Hytale",
+    "stop": {
+      "type": "command",
+      "value": "stop"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/games:hytale",
+        "label": "Hytale"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:debian",
+      "script": "#!/bin/bash\nset -e\n\necho '============================================'\necho 'Hytale Server Installation'\necho '============================================'\n\necho '[1/2] Creating directories...'\nmkdir -p /mnt/server/.tmp\nmkdir -p /mnt/server/Backups\nmkdir -p /mnt/server/Server/mods\nmkdir -p /mnt/server/Server/earlyplugins\nmkdir -p /mnt/server/.server-backups/release\nmkdir -p /mnt/server/.server-backups/pre-release\necho '  ✓ Directories created'\n\necho '[2/2] Creating config.json...'\ncat > /mnt/server/Server/config.json << 'EOF'\n{\n  \"Version\": 4,\n  \"ServerName\": \"Hytale Server\",\n  \"MOTD\": \"\",\n  \"Password\": \"\",\n  \"MaxPlayers\": 20,\n  \"MaxViewRadius\": 12,\n  \"Defaults\": {\n    \"World\": \"default\",\n    \"GameMode\": \"Adventure\"\n  },\n  \"ConnectionTimeouts\": {\n    \"InitialTimeout\": \"PT1M\",\n    \"AuthTimeout\": \"PT1M30S\"\n  },\n  \"RateLimit\": {},\n  \"Modules\": {},\n  \"LogLevels\": {\n    \"AssetModule|P\": \"SEVERE\",\n    \"AssetRegistryLoader\": \"SEVERE\",\n    \"AssetStore|AssignmentsAsset\": \"SEVERE\",\n    \"AssetStore|BiomeAsset\": \"SEVERE\",\n    \"AssetStore|BlockType\": \"SEVERE\",\n    \"AssetStore|CustomConnectedBlockTemplateAsset\": \"SEVERE\",\n    \"AssetStore|EntityEffect\": \"SEVERE\",\n    \"AssetStore|Environment\": \"SEVERE\",\n    \"AssetStore|GameplayConfig\": \"SEVERE\",\n    \"AssetStore|Interaction\": \"SEVERE\",\n    \"AssetStore|Item\": \"SEVERE\",\n    \"AssetStore|ModelVFX\": \"SEVERE\",\n    \"AssetStore|ParticleSystem\": \"SEVERE\",\n    \"AssetStore|PrefabListAsset\": \"SEVERE\",\n    \"AssetStore|ScriptedBrushAsset\": \"SEVERE\",\n    \"AssetStore|WorldStructureAsset\": \"SEVERE\",\n    \"BarterShopState\": \"SEVERE\",\n    \"BlockSetModule|P\": \"SEVERE\",\n    \"BuilderToolsPacketHandler\": \"SEVERE\",\n    \"CertificateUtil\": \"SEVERE\",\n    \"CollisionModule|P\": \"SEVERE\",\n    \"CommonAssetModule|P\": \"SEVERE\",\n    \"ConsoleModule|P\": \"SEVERE\",\n    \"EncryptedAuthCredentialStore\": \"SEVERE\",\n    \"Entity\": \"SEVERE\",\n    \"HandshakeHandler\": \"SEVERE\",\n    \"Hytale\": \"SEVERE\",\n    \"HytaleGenerator\": \"SEVERE\",\n    \"HytaleGenerator|P\": \"SEVERE\",\n    \"HytaleServer\": \"INFO\",\n    \"I18nModule|P\": \"SEVERE\",\n    \"JWTValidator\": \"SEVERE\",\n    \"LoginTiming\": \"SEVERE\",\n    \"MacroCommandBase\": \"SEVERE\",\n    \"NPC|P\": \"SEVERE\",\n    \"PasswordPacketHandler\": \"SEVERE\",\n    \"PathWatcherThread\": \"SEVERE\",\n    \"PlayerSavingSystems\": \"SEVERE\",\n    \"PluginExample|P\": \"INFO\",\n    \"PluginManager\": \"INFO\",\n    \"QUICTransport\": \"SEVERE\",\n    \"SERR\": \"SEVERE\",\n    \"ServerAuthManager\": \"SEVERE\",\n    \"ServerManager|P\": \"SEVERE\",\n    \"SessionServiceClient\": \"SEVERE\",\n    \"Shop|P\": \"SEVERE\",\n    \"Spawning|P\": \"SEVERE\",\n    \"Teleport|P\": \"SEVERE\",\n    \"Universe|P\": \"SEVERE\",\n    \"World|default\": \"SEVERE\",\n    \"World|default|M\": \"SEVERE\",\n    \"WorldGenerator\": \"SEVERE\",\n    \"WorldMapTracker\": \"SEVERE\"\n  },\n  \"Mods\": {},\n  \"DisplayTmpTagsInStrings\": false,\n  \"PlayerStorage\": {\n    \"Type\": \"Hytale\"\n  },\n  \"Update\": {}\n}\nEOF\necho '  ✓ config.json created'\n\necho 'Installation complete!'\necho '============================================'\necho 'Installed components:'\necho '  - Base directories'\necho '  - config.json'\necho '============================================'",
+      "entrypoint": "bash"
+    },
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -jar HytaleServer.jar --bind 0.0.0.0:{{SERVER_PORT}} --assets ../Assets.zip",
+    "features": [],
+    "variables": [
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neuesten Spieldateien herunter. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PATCHLINE",
+        "name": "Update-Kanal (Patchline)",
+        "rules": [
+          "required",
+          "string",
+          "in:release,pre-release"
+        ],
+        "default": "release",
+        "description": "Welcher Server-Zweig genutzt wird, z. B. „release“ (stabil). Eine Einstellung in der config.json hat Vorrang.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_VERSION",
+        "name": "Server-Version",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "latest",
+        "description": "Welche Version läuft: „latest“ (neueste), „previous“ (vorherige) oder eine bestimmte Versionsnummer.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "HYTALE_API_AUTH",
+        "name": "Vorab-Anmeldung",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Meldet den Server vor dem Start per OAuth2 an (Geräte-Code in der Konsole). 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ENABLE_WORLD_BACKUP",
+        "name": "Welt-Sicherungen",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Der Server sichert die Welt automatisch. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ENABLE_SERVER_BACKUP",
+        "name": "Server-Sicherung bei Updates",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Sichert die vorherige Server-Version bei einem Update oder Kanalwechsel. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_BACKUP_RETENTION",
+        "name": "Aufbewahrte Server-Sicherungen",
+        "rules": [
+          "integer",
+          "required",
+          "min:1"
+        ],
+        "default": "2",
+        "description": "Wie viele Sicherungen alter Server-Versionen pro Kanal behalten werden. Standard: 2.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BACKUP_DIR",
+        "name": "Sicherungs-Ordner",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "Backups",
+        "description": "Ordner, in dem die Welt-Sicherungen abgelegt werden.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BACKUP_FREQUENCY",
+        "name": "Sicherungs-Abstand (Minuten)",
+        "rules": [
+          "integer",
+          "required"
+        ],
+        "default": "30",
+        "description": "Alle wie viele Minuten die Welt gesichert wird. Standard: 30.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BACKUP_MAX_COUNT",
+        "name": "Max. Anzahl Sicherungen",
+        "rules": [
+          "integer"
+        ],
+        "default": "5",
+        "description": "Wie viele Welt-Sicherungen höchstens behalten werden. Standard: 5.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BACKUP_ARCHIVE_MAX_COUNT",
+        "name": "Max. Anzahl Sicherungs-Archive",
+        "rules": [
+          "integer"
+        ],
+        "default": "5",
+        "description": "Wie viele Sicherungs-Archive höchstens behalten werden. Standard: 5.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USE_AOT_CACHE",
+        "name": "Schnellerer Start (AOT-Cache)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Nutzt einen Zwischenspeicher für schnelleren Serverstart. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USE_COMPACT_HEADERS",
+        "name": "Speicher sparen (kompakte Objekt-Köpfe)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Verringert den Speicherverbrauch der Java-Umgebung. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ALLOW_OP",
+        "name": "Selbst-OP erlauben",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Spieler dürfen sich mit /op selbst Operator-Rechte geben. Nur aktivieren, wenn du das willst. 1 = ja, 0 = nein.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ACCEPT_EARLY_PLUGINS",
+        "name": "Frühe Plugins laden",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Lädt Plugins, die sich tief in den Server einklinken. Kann den Server instabil machen, nur für Fortgeschrittene. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_SENTRY",
+        "name": "Fehlerberichte abschalten",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Schaltet die automatische Fehlerberichts-Übermittlung (Sentry) ab. 1 = abgeschaltet, 0 = aktiv.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "IGNORE_BROKEN_MODS",
+        "name": "Defekte Mods ignorieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Der Server startet auch, wenn ein Mod nicht geladen werden kann. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "TRANSPORT",
+        "name": "Netzwerkprotokoll",
+        "rules": [
+          "required",
+          "string",
+          "in:QUIC,TCP"
+        ],
+        "default": "QUIC",
+        "description": "QUIC (UDP) ist Standard. Nutze TCP, falls UDP/QUIC im Netzwerk blockiert wird.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "HYTALE_PROFILE_UUID",
+        "name": "Profil-UUID",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Optional: eine bestimmte Hytale-Profil-ID für die Server-Sitzung. Leer lassen für Standard.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Abenteuer- und Sandbox-Spiel mit RPG-Elementen, zufällig erzeugten Welten, Dungeons und Mods. Beim ersten Start ist eine Anmeldung mit Geräte-Code (OAuth) beim Hytale-Konto nötig; der Code erscheint in der Konsole. Empfohlen: mindestens 4 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "Hytale Server Booted!"
+    ],
+    "file_denylist": []
+  }
+}

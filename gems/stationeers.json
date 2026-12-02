@@ -1,0 +1,192 @@
+{
+  "slug": "stationeers",
+  "category": "Simulation",
+  "description": "Weltraum-Bau- und Überlebenssimulation, in der du Raumstationen und Basen mit Atmosphäre, Stromnetz und Automatisierung errichtest. Aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+  "icon": "builtin:rocket:#38bdf8",
+  "version": 1,
+  "updated_at": "2026-11-19T23:03:05.274705+01:00",
+  "gem": {
+    "icon": "builtin:rocket:#38bdf8",
+    "name": "Stationeers",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:ubuntu",
+        "label": "SteamCMD (Ubuntu)"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n##\n#\n# Variables\n# STEAM_USER, STEAM_PASS, STEAM_AUTH - Steam user setup. If a user has 2fa enabled it will most likely fail due to timeout. Leave blank for anon install.\n# WINDOWS_INSTALL - if it's a windows server you want to install set to 1\n# SRCDS_APPID - steam app id found here - https://developer.valvesoftware.com/wiki/Dedicated_Servers_List\n# SRCDS_BETAID - beta branch of a steam app. Leave blank to install normal branch\n# SRCDS_BETAPASS - password for a beta branch should one be required during private or closed testing phases.. Leave blank for no password.\n# INSTALL_FLAGS - Any additional SteamCMD  flags to pass during install.. Keep in mind that steamcmd auto update process in the docker image might overwrite or ignore these when it performs update on server boot.\n# AUTO_UPDATE - Adding this variable to the egg allows disabling or enabling automated updates on boot. Boolean value. 0 to disable and 1 to enable.\n#\n ##\n\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "(p=$(printf %04X {{SERVER_PORT}}); while ! grep -q \":$p \" /proc/net/udp; do sleep 2; done; echo Stationeers-Server ist \"be\"\"reit\") & stty cols 80 rows 24; ./rocketstation_DedicatedServer.x86_64  -file start \"{{SAVE_NAME}}\" {{WORLD_NAME}} -settings ServerName \"{{SERVER_NAME}}\" StartLocalHost true ServerVisible true GamePort {{SERVER_PORT}} UpdatePort {{UPDATE_PORT}} AutoSave {{AUTOSAVE}} SaveInterval {{SAVE_INTERVAL}} ServerPassword \"{{SERVER_PASSWD}}\" ServerMaxPlayers {{MAX_PLAYERS}} UPNPEnabled {{UPNP}} ;2>&1",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:100"
+        ],
+        "default": "Stationeers Server",
+        "description": "So heißt dein Server in der Serverliste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WORLD_NAME",
+        "name": "Welt",
+        "rules": [
+          "required",
+          "string",
+          "in:Lunar,Mars2,Europa,Mimas,Vulcan,Venus"
+        ],
+        "default": "Lunar",
+        "description": "Welt für neue Spielstände: Lunar (Mond), Mars2, Europa, Mimas, Vulcan oder Venus. Gilt nur, wenn der Spielstand neu angelegt wird.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer",
+          "between:1,30"
+        ],
+        "default": "10",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen (1–30). Standard: 10.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWD",
+        "name": "Serverpasswort",
+        "rules": [
+          "string",
+          "nullable"
+        ],
+        "default": "",
+        "description": "Passwort zum Betreten des Servers. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_NAME",
+        "name": "Name des Spielstands",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "stationeers_1",
+        "description": "Unter diesem Namen wird deine Welt gespeichert und beim Start automatisch geladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTOSAVE",
+        "name": "Automatisch speichern",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Speichert die Welt regelmäßig automatisch (true = an, false = aus).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_INTERVAL",
+        "name": "Speicherintervall (Sekunden)",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "300",
+        "description": "Wie oft die Welt automatisch gespeichert wird. Standard: 300 (5 Minuten).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "UPNP",
+        "name": "UPnP",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Automatische Portfreigabe am Router. Auf gehosteten Servern nicht nötig, Standard: false.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "600760",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neueste Version über Steam.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "UPDATE_PORT",
+        "name": "Update-Port",
+        "rules": [
+          "required",
+          "string",
+          "max:50"
+        ],
+        "default": "27014",
+        "description": "Zusätzlicher Netzwerk-Port des Servers. Standard: 27014.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_BETAID",
+        "name": "Beta-Zweig (Steam)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Leer lassen für die stabile Version. Für Test-Versionen den Namen des Steam-Beta-Zweigs eintragen (z. B. experimental). Wirkt beim nächsten Update/Start.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Weltraum-Bau- und Überlebenssimulation, in der du Raumstationen und Basen mit Atmosphäre, Stromnetz und Automatisierung errichtest. Aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "Stationeers-Server ist bereit",
+      "World load complete"
+    ],
+    "file_denylist": []
+  }
+}

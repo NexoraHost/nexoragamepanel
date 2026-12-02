@@ -1,0 +1,9 @@
+/target/
+/dist-release/
+node_modules/
+/web/dist/
+/web/dist-license/
+/keys/
+.env
+*.pem
+!/scripts/release_public.pem

@@ -1,0 +1,215 @@
+{
+  "slug": "ark-survival-evolved",
+  "category": "Survival",
+  "description": "Survival-Spiel mit Dinosauriern, die du zähmen und reiten kannst, inklusive Basenbau und Unterstützung für Steam-Workshop-Mods. Empfohlen: mindestens 8 GB RAM.",
+  "icon": "builtin:mountain:#a3e635",
+  "version": 2,
+  "updated_at": "2026-11-21T22:06:51.682921+01:00",
+  "gem": {
+    "icon": "builtin:mountain:#a3e635",
+    "name": "ARK: Survival Evolved",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/steamcmd:debian",
+        "label": "SteamCMD (Debian)"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ubuntu:18.04'\n#apt -y update\n#apt -y --no-install-recommends --no-install-suggests install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [ \"${STEAM_USER}\" == \"\" ]; then\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\n\nmkdir -p /mnt/server/Engine/Binaries/ThirdParty/SteamCMD/Linux\ntar -xzvf steamcmd.tar.gz -C /mnt/server/Engine/Binaries/ThirdParty/SteamCMD/Linux\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## create a symbolic link for loading mods\ncd /mnt/server/Engine/Binaries/ThirdParty/SteamCMD/Linux\nln -sf ../../../../../Steam/steamapps steamapps\ncd /mnt/server\n\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "rmv() { echo  \"stopping server\"; rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD} saveworld &&rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD} DoExit && wait ${ARK_PID}; echo \"Server Closed\"; exit; }; trap rmv 15 2; cd ShooterGame/Binaries/Linux && ./ShooterGameServer {{SERVER_MAP}}?listen?SessionName=\"{{SESSION_NAME}}\"?ServerPassword={{ARK_PASSWORD}}?ServerAdminPassword={{ARK_ADMIN_PASSWORD}}?Port={{SERVER_PORT}}?RCONPort={{RCON_PORT}}?QueryPort={{QUERY_PORT}}?RCONEnabled=True?MaxPlayers={{MAX_PLAYERS}}?GameModIds={{MOD_ID}}$( [ \"$BATTLE_EYE\" == \"1\" ] || printf %s ' -NoBattlEye' ) -server -automanagedmods {{ARGS}} -log & ARK_PID=$! ; until echo \"waiting for rcon connection...\"; (rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD})<&0 & wait $!; do sleep 5; done",
+    "features": [
+      "steam_disk_space"
+    ],
+    "workshop": {
+      "app_id": 346110,
+      "download": "server",
+      "variable": "MOD_ID",
+      "separator": ","
+    },
+    "variables": [
+      {
+        "env": "ARK_PASSWORD",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "alpha_dash",
+          "between:1,100"
+        ],
+        "default": "",
+        "description": "Spieler müssen dieses Passwort eingeben, um beizutreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ARK_ADMIN_PASSWORD",
+        "name": "Admin-Passwort",
+        "rules": [
+          "required",
+          "alpha_dash",
+          "between:1,100"
+        ],
+        "default": "PleaseChangeMe",
+        "description": "Passwort für Admin-Befehle in der Konsole und für RCON. Bitte unbedingt ändern.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_MAP",
+        "name": "Karte",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "TheIsland",
+        "description": "Welche Karte gespielt wird, z. B. TheIsland, TheCenter, Ragnarok, ScorchedEarth_P, Aberration_P, Extinction, Valguero_P, Genesis, CrystalIsles, Gen2, Fjordur.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SESSION_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:128"
+        ],
+        "default": "My ARK Server",
+        "description": "Name deines Servers in der Serverliste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "required",
+          "numeric"
+        ],
+        "default": "27020",
+        "description": "Port für Fernverwaltung mit RCON-Programmen. Standard: 27020.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Abfrage-Port",
+        "rules": [
+          "required",
+          "numeric"
+        ],
+        "default": "27015",
+        "description": "Port, über den die Steam- und Spiel-Serverliste deinen Server findet. Standard: 27015.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Lädt beim Start die neueste Version über Steam. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BATTLE_EYE",
+        "name": "BattlEye",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Anti-Cheat BattlEye einschalten. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "numeric",
+          "in:376030"
+        ],
+        "default": "376030",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "ARGS",
+        "name": "Zusätzliche Startparameter",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Weitere Startoptionen mit Bindestrich und durch Leerzeichen getrennt, z. B. -crossplay -exclusivejoin.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MOD_ID",
+        "name": "Mods",
+        "rules": [
+          "nullable",
+          "string",
+          "regex:/^[0-9,]*$/"
+        ],
+        "default": "",
+        "description": "Workshop-IDs der Mods, durch Komma getrennt, in Ladereihenfolge. Am einfachsten unter Plugins & Mods → Steam Workshop pflegen – die Liste wird dann hier automatisch eingetragen. Der Server lädt die Mods beim Start selbst.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "numeric"
+        ],
+        "default": "12",
+        "description": "Wie viele Spieler gleichzeitig verbunden sein dürfen. Standard: 12.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_BETAID",
+        "name": "Beta-Zweig",
+        "rules": [
+          "nullable"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "SRCDS_BETAPASS",
+        "name": "Beta-Passwort",
+        "rules": [
+          "nullable"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Survival-Spiel mit Dinosauriern, die du zähmen und reiten kannst, inklusive Basenbau und Unterstützung für Steam-Workshop-Mods. Empfohlen: mindestens 8 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "Waiting commands for 127.0.0.1:"
+    ],
+    "file_denylist": []
+  }
+}

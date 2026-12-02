@@ -1,0 +1,216 @@
+{
+  "slug": "ark-survival-ascended",
+  "category": "Survival",
+  "description": "Die Neuauflage von ARK mit Unreal Engine 5: Dinosaurier zähmen, Basen bauen, mit dem Stamm überleben, Crossplay mit Konsolen und Mods über CurseForge. Der Windows-Server läuft unter Linux mit Proton und aktualisiert sich beim Start über Steam. Empfohlen: mindestens 16 GB RAM.",
+  "icon": "builtin:mountain:#22d3ee",
+  "version": 1,
+  "updated_at": "2026-11-15T23:55:03.916384+01:00",
+  "gem": {
+    "icon": "builtin:mountain:#22d3ee",
+    "name": "ARK: Survival Ascended",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:proton",
+        "label": "Proton"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n##\n#\n# Variables\n# STEAM_USER, STEAM_PASS, STEAM_AUTH - Steam user setup. If a user has 2fa enabled it will most likely fail due to timeout. Leave blank for anon install.\n# WINDOWS_INSTALL - if it's a windows server you want to install set to 1\n# SRCDS_APPID - steam app id found here - https://developer.valvesoftware.com/wiki/Dedicated_Servers_List\n# SRCDS_BETAID - beta branch of a steam app. Leave blank to install normal branch\n# SRCDS_BETAPASS - password for a beta branch should one be required during private or closed testing phases.. Leave blank for no password.\n# INSTALL_FLAGS - Any additional SteamCMD  flags to pass during install.. Keep in mind that steamcmd auto update process in the docker image might overwrite or ignore these when it performs update on server boot.\n# AUTO_UPDATE - Adding this variable to the egg allows disabling or enabling automated updates on boot. Boolean value. 0 to disable and 1 to enable.\n#\n ##\n\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# ARK: Survival Ascended gibt es nur als Windows-Server (läuft unter Proton).\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} +@sSteamCmdForcePlatformType windows +app_update ${SRCDS_APPID} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\ngrep -q 'Success! App' /tmp/steamcmd.log || { echo \"Download über Steam fehlgeschlagen – Installation abgebrochen.\"; exit 1; }\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## add below your custom commands if needed\n## cleanup movies?\nrm -rf /mnt/server/ShooterGame/Content/Movies\n\n## touch log file\nmkdir -p /mnt/server/ShooterGame/Saved/Logs\necho \"--fresh install--\" >> /mnt/server/ShooterGame/Saved/Logs/ShooterGame.log\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "rmv() { echo \"stopping server\"; rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD} KeepAlive && rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD} DoExit && wait ${ARK_PID}; echo \"Server Closed\"; exit; }; trap rmv 15 2; proton run ./ShooterGame/Binaries/Win64/ArkAscendedServer.exe {{SERVER_MAP}}?listen?MaxPlayers={{MAX_PLAYERS}}?SessionName=\\\"{{SESSION_NAME}}\\\"?Port={{SERVER_PORT}}?RCONPort={{RCON_PORT}}?RCONEnabled=True$( [  \"$SERVER_PVE\" == \"0\" ] || printf %s '?ServerPVE=True' )?ServerPassword=\"{{SERVER_PASSWORD}}\"{{ARGS_PARAMS}}?ServerAdminPassword=\"{{ARK_ADMIN_PASSWORD}}\" -WinLiveMaxPlayers={{MAX_PLAYERS}} -oldconsole -servergamelog $( [ -z \"$MOD_IDS\" ] || printf %s ' -mods=' $MOD_IDS )$( [ \"$BATTLE_EYE\" == \"1\" ] || printf %s ' -NoBattlEye' ) -Port={{SERVER_PORT}} {{ARGS_FLAGS}} & ARK_PID=$! ; tail -c0 -F ./ShooterGame/Saved/Logs/ShooterGame.log --pid=$ARK_PID & until echo \"waiting for rcon connection...\"; (rcon -t rcon -a 127.0.0.1:${RCON_PORT} -p ${ARK_ADMIN_PASSWORD})<&0 & wait $!; do sleep 5; done",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "ARGS_FLAGS",
+        "name": "Zusätzliche Startoptionen",
+        "rules": [
+          "nullable",
+          "string",
+          "max:1024"
+        ],
+        "default": "",
+        "description": "Weitere Optionen mit Bindestrich, durch Leerzeichen getrennt, z. B. -ForceAllowCaveFlyers -NoTransferFromFiltering.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ARGS_PARAMS",
+        "name": "Zusätzliche Karten-Parameter",
+        "rules": [
+          "nullable",
+          "string",
+          "max:1024"
+        ],
+        "default": "",
+        "description": "Weitere Einstellungen, die mit ? an die Karte angehängt werden, z. B. ?AllowFlyerCarryPvE=True.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "integer",
+          "in:2430930"
+        ],
+        "default": "2430930",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neueste Version über Steam. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BATTLE_EYE",
+        "name": "BattlEye",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Anti-Cheat BattlEye einschalten. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MOD_IDS",
+        "name": "Mods",
+        "rules": [
+          "nullable",
+          "string",
+          "max:512"
+        ],
+        "default": "",
+        "description": "CurseForge-Projekt-IDs der Mods, durch Komma getrennt, z. B. 927131,929420.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer",
+          "min:1",
+          "max:200"
+        ],
+        "default": "70",
+        "description": "Wie viele Spieler gleichzeitig verbunden sein dürfen (1–200). Standard: 70.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "required",
+          "integer",
+          "min:1025",
+          "max:65535"
+        ],
+        "default": "37015",
+        "description": "Port für Admin-Befehle per RCON; das Panel stoppt den Server darüber sauber. Standard: 37015.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ARK_ADMIN_PASSWORD",
+        "name": "Admin-Passwort",
+        "rules": [
+          "required",
+          "alpha_dash",
+          "max:128"
+        ],
+        "default": "",
+        "description": "Passwort für Admin-Befehle im Spiel und für RCON. Nur Buchstaben, Ziffern, - und _.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_MAP",
+        "name": "Karte",
+        "rules": [
+          "required",
+          "string",
+          "max:64"
+        ],
+        "default": "TheIsland_WP",
+        "description": "Welche Karte gespielt wird, z. B. TheIsland_WP, ScorchedEarth_WP, TheCenter_WP, Aberration_WP, Extinction_WP, Ragnarok_WP.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SESSION_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:256"
+        ],
+        "default": "My ARK Server",
+        "description": "Name deines Servers in der Serverliste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWORD",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "alpha_dash",
+          "max:128"
+        ],
+        "default": "",
+        "description": "Spieler müssen dieses Passwort eingeben, um beizutreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PVE",
+        "name": "PvE-Modus",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "1",
+        "description": "1 = Spieler können sich nicht gegenseitig angreifen (PvE), 0 = PvP.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Die Neuauflage von ARK mit Unreal Engine 5: Dinosaurier zähmen, Basen bauen, mit dem Stamm überleben, Crossplay mit Konsolen und Mods über CurseForge. Der Windows-Server läuft unter Linux mit Proton und aktualisiert sich beim Start über Steam. Empfohlen: mindestens 16 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "MaxPlayers=": "MaxPlayers={{server.build.env.MAX_PLAYERS}}",
+          "ServerAdminPassword=": "ServerAdminPassword={{server.build.env.ARK_ADMIN_PASSWORD}}"
+        },
+        "path": "ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Waiting commands for 127.0.0.1:"
+    ],
+    "file_denylist": []
+  }
+}

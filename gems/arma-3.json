@@ -1,0 +1,371 @@
+{
+  "slug": "arma-3",
+  "category": "Shooter",
+  "description": "Militärsimulation mit großen Mehrspieler-Szenarien, Mods und Zeus-Unterstützung. Wird mit dem Steam-Download-Konto des Hosters installiert (Einstellungen → Server & Nodes); Kunden brauchen kein eigenes Konto, nur für Workshop-Mods. Empfohlen: mindestens 6 GB RAM.",
+  "icon": "builtin:crosshair:#facc15",
+  "version": 2,
+  "updated_at": "2026-11-29T22:23:17.795792+01:00",
+  "gem": {
+    "icon": "builtin:crosshair:#facc15",
+    "name": "Arma 3",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/games:arma3",
+        "label": "ghcr.io/parkervcp/games:arma3"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n\n## File: Pterodactyl Arma 3 Egg - egg-pterodactyl-arma3.json\n## Author: David Wolfe (Red-Thirten)\n## Date: 2025/10/06\n## License: MIT License\n## Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n# Download URL for a default Arma 3 server.cfg\n# (Feel free to modify to your own preferred, self-hosted file if you wish)\nSERVER_CFG_URL=\"https://raw.githubusercontent.com/pelican-eggs/games-steamcmd/main/arma/arma3/egg-arma3-config/server.cfg\"\n\n# Install packages. Default packages below are skipped if using image noted above, thus speeding up the install process.\napt -y update\napt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n# Steam-Konto: eigenes Konto des Kunden oder Download-Konto des Hosters (setzt der Node nur für die Installation)\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_USER}\" == \"anonymous\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"INSTALLATION ABGEBROCHEN: Arma 3 lässt sich nur mit einem echten Steam-Konto herunterladen (ein kostenloses reicht, das Spiel muss nicht gekauft sein).\"\n    echo -e \"Trage unter Startparameter ein eigenes Steam-Konto ein oder bitte deinen Hoster, ein Download-Konto zu hinterlegen.\"\n    exit 1\nfi\n\n# Download and install SteamCMD\ncd /tmp\nmkdir -p /mnt/server/steamcmd /mnt/server/steamapps\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n# Install game server using SteamCMD\necho -e \"\\nInstalling/Validating Arma 3 Dedicated Server Files...\"\necho -e \"(It is okay to ignore any \\\"SDL\\\", \\\"steamservice\\\", and \\\"thread priority\\\" errors during this process)\"\nif [[ -n ${STEAMCMD_BETAID} ]]; then\n    echo -e \"\\tDownload/Update of \\\"${STEAMCMD_BETAID}\\\" branch enabled.\"\nfi\necho -e \"\"\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server \"+login \\\"${STEAM_USER}\\\" \\\"${STEAM_PASS}\\\"\" +app_update ${STEAMCMD_APPID} $( [[ -n ${STEAMCMD_BETAID} ]] && printf %s \"-beta ${STEAMCMD_BETAID}\" ) validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n# Set up 32 and 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk{32,64}\ncp -v linux32/steamclient.so /mnt/server/.steam/sdk32/steamclient.so\ncp -v linux64/steamclient.so /mnt/server/.steam/sdk64/steamclient.so\n\n# Arma 3 setup\ncd /mnt/server/\n[[ -f server.cfg ]] || curl -sSLO ${SERVER_CFG_URL} # Download default server.cfg file\n[[ -f basic.cfg ]] || curl -sSLO ${BASIC_CFG_URL} # Download default basic.cfg file\nchmod 644 server.cfg basic.cfg\nmkdir -p ./battleye/launch # Create BattlEye config files\ntee ./battleye/launch/beserver.cfg ./battleye/launch/beserver_x64.cfg > /dev/null <<EOF\nRConPassword $RCON_PASSWORD\nRConPort $RCON_PORT\nEOF\n\nif [[ -f \"arma3server_x64\" && -f \"server.cfg\" && -f \"basic.cfg\" ]]; then\n    echo -e \"\\nArma 3 Dedicated Server successfully installed!\\n\"\nelse\n    echo -e \"\\n\\nFailed to install the Arma 3 Dedicated Server!\"\n    echo -e \"\\tReview the installation logs for any errors before trying again.\\n\"\n    [[ \"${NEXO_STEAM_HOSTER}\" == \"1\" ]] && rm -rf /mnt/server/steamcmd/config /mnt/server/steamcmd/logs /mnt/server/steamcmd/userdata /mnt/server/Steam/config /mnt/server/Steam/logs /mnt/server/Steam/userdata\n    exit 1\nfi\n\n# Anmeldedaten von SteamCMD nicht im Kundenordner lassen (gilt v. a. für das Konto des Hosters).\nif [[ \"${NEXO_STEAM_HOSTER}\" == \"1\" ]]; then\n    rm -rf /mnt/server/steamcmd/config /mnt/server/steamcmd/logs /mnt/server/steamcmd/userdata /mnt/server/Steam/config /mnt/server/Steam/logs /mnt/server/Steam/userdata\nfi\n",
+      "entrypoint": "/bin/bash"
+    },
+    "startup": "./{{SERVER_BINARY}} -par=startup_params_server.txt",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "STEAM_USER",
+        "name": "Steam-Benutzername",
+        "rules": [
+          "nullable",
+          "string",
+          "max:64"
+        ],
+        "default": "",
+        "description": "Leer lassen: Der Server wird mit dem Download-Konto deines Hosters installiert. Ein eigenes Steam-Konto brauchst du nur für Workshop-Mods und Updates beim Start (dafür muss es Arma 3 besitzen). Steam Guard muss für dieses Konto aus sein.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAM_PASS",
+        "name": "Steam-Passwort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:256"
+        ],
+        "default": "",
+        "description": "Passwort zu deinem eigenen Steam-Konto (nur wenn du oben eins einträgst). Wird verschlüsselt übertragen und im Panel nie wieder angezeigt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAMCMD_ATTEMPTS",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "3",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCon-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:0,65536"
+        ],
+        "default": "",
+        "description": "Port für die Fernsteuerung (BattlEye RCon). Bei 0 ist RCon aus.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "UPDATE_SERVER",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Prüft beim Start auf Server- und Mod-Updates. Geht nur mit eigenem Steam-Konto oben. Ohne eigenes Konto: Updates über „Neu installieren“ (deine Dateien bleiben erhalten).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAMCMD_BETAID",
+        "name": "Spielzweig (Branch)",
+        "rules": [
+          "required",
+          "string",
+          "in:public,creatordlc,profiling"
+        ],
+        "default": "public",
+        "description": "Welcher Arma-3-Zweig installiert wird. „public“ ist die normale Version, „creatordlc“ installiert zusätzlich die Creator DLCs.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_BINARY",
+        "name": "Server-Programm",
+        "rules": [
+          "required",
+          "string",
+          "in:arma3server,arma3server_x64,arma3serverprofiling,arma3serverprofiling_x64"
+        ],
+        "default": "arma3server_x64",
+        "description": "Welche Server-Datei gestartet wird: arma3server_x64 (64 Bit, empfohlen) oder arma3server (32 Bit).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Max. Spieler",
+        "rules": [
+          "required",
+          "integer",
+          "gt:0"
+        ],
+        "default": "32",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWORD",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort zum Beitreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MOD_FILE",
+        "name": "Mod-Liste (aus dem Arma-3-Launcher)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "modlist.html",
+        "description": "Dateiname einer aus dem Arma-3-Launcher exportierten Mod-Liste (HTML). Lade die Datei ins Hauptverzeichnis hoch; die Mods werden dann installiert und geladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MODIFICATIONS",
+        "name": "Zusätzliche Mods",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Mod-Ordner, die zusätzlich geladen werden, getrennt mit Semikolon. Praktisch für CDLCs oder selbst hochgeladene Mods.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PARAM_NOLOGS",
+        "name": "Ausführliche Logs abschalten",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Reduziert die Konsolenausgabe stark. Achtung: Dann werden auch keine .rpt-Logdateien geschrieben. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PARAM_LOADMISSIONTOMEMORY",
+        "name": "Mission in den Speicher laden",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Die Mission wird beim ersten Download durch einen Spieler vorverarbeitet im Speicher gehalten. Das beschleunigt spätere Beitritte. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PARAM_AUTOINIT",
+        "name": "Mission automatisch starten",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Startet die Mission automatisch, ohne dass erst ein Spieler beitreten muss. Die server.cfg muss dafür eine Mission festlegen. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PASSWORD",
+        "name": "RCon-Passwort",
+        "rules": [
+          "nullable",
+          "alpha_num"
+        ],
+        "default": "",
+        "description": "Passwort für die Fernsteuerung per RCon. Wähle ein starkes Passwort.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVERMODS",
+        "name": "Nur-Server-Mods (erweitert)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Mod-Ordner, die nur auf dem Server laufen und von Spielern nicht benötigt werden. Mit Semikolon trennen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "OPTIONALMODS",
+        "name": "Optionale Client-Mods (erweitert)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Mods, die Spieler zusätzlich nutzen dürfen, aber nicht müssen. Mit Semikolon trennen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PARAM_FILEPATCHING",
+        "name": "Datei-Patching erlauben (erweitert)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Erlaubt das Laden entpackter Dateien, nützlich zur Mod-Entwicklung. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PARAM_LIMITFPS",
+        "name": "Server-Bilder pro Sekunde (erweitert)",
+        "rules": [
+          "required",
+          "integer",
+          "between:5,1000"
+        ],
+        "default": "50",
+        "description": "Maximale Simulationsschritte pro Sekunde. Höhere Werte senden häufiger Netzwerkdaten, brauchen aber mehr Leistung. Standard: 50.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "HC_NUM",
+        "name": "Headless Clients (erweitert)",
+        "rules": [
+          "required",
+          "integer",
+          "between:0,5"
+        ],
+        "default": "0",
+        "description": "Anzahl der Headless Clients (0 bis 5), die zusammen mit dem Server starten und KI-Berechnungen übernehmen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "HC_HIDE",
+        "name": "Headless-Client-Ausgabe verbergen (erweitert)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Blendet die Konsolenausgabe der Headless Clients aus (außer Fehler). 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MODS_LOWERCASE",
+        "name": "Mod-Dateien klein schreiben (Reparatur)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Wandelt Ordner und Dateien der geladenen Mods in Kleinbuchstaben um, um Ladefehler zu vermeiden. Nur einmal aktivieren, wenn Mods Probleme machen. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VALIDATE_SERVER",
+        "name": "Server-Dateien prüfen (Reparatur)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Prüft beim Start alle Server-Dateien (bei aktivierten Auto-Updates). Verlängert den Start deutlich, nur bei Problemen nutzen. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAMCMD_APPID",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "233780",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "BASIC_CFG_URL",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "url"
+        ],
+        "default": "https://raw.githubusercontent.com/pelican-eggs/games-steamcmd/main/arma/arma3/egg-arma3-config/basic.cfg",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Militärsimulation mit großen Mehrspieler-Szenarien, Mods und Zeus-Unterstützung. Wird mit dem Steam-Download-Konto des Hosters installiert (Einstellungen → Server & Nodes); Kunden brauchen kein eigenes Konto, nur für Workshop-Mods. Empfohlen: mindestens 6 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "password=": "password = \"{{server.build.env.SERVER_PASSWORD}}\";",
+          "maxPlayers": "maxPlayers = {{server.build.env.MAX_PLAYERS}};",
+          "password =": "password = \"{{server.build.env.SERVER_PASSWORD}}\";",
+          "//password=": "password = \"{{server.build.env.SERVER_PASSWORD}}\";",
+          "localClient": "localClient[] = { \"127.0.0.1\" };",
+          "//password =": "password = \"{{server.build.env.SERVER_PASSWORD}}\";",
+          "headlessClients": "headlessClients[] = { \"127.0.0.1\" };"
+        },
+        "path": "server.cfg",
+        "parser": "file"
+      },
+      {
+        "find": {
+          "RConPort": "RConPort {{server.build.env.RCON_PORT}}",
+          "RConPassword": "RConPassword {{server.build.env.RCON_PASSWORD}}"
+        },
+        "path": "battleye/launch/beserver.cfg",
+        "parser": "file"
+      },
+      {
+        "find": {
+          "RConPort": "RConPort {{server.build.env.RCON_PORT}}",
+          "RConPassword": "RConPassword {{server.build.env.RCON_PASSWORD}}"
+        },
+        "path": "battleye/launch/beserver_x64.cfg",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Host identity created."
+    ],
+    "file_denylist": []
+  }
+}

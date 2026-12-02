@@ -1,0 +1,176 @@
+{
+  "slug": "python-app",
+  "category": "Bots & Anwendungen",
+  "description": "Allgemeine Vorlage für Python-Anwendungen wie Discord-Bots: lädt dein Projekt aus einem Git-Repository oder nutzt hochgeladene Dateien und installiert die Abhängigkeiten automatisch. Empfohlen: mindestens 512 MB RAM.",
+  "icon": "builtin:bot:#38bdf8",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:58.729056+01:00",
+  "gem": {
+    "icon": "builtin:bot:#38bdf8",
+    "name": "Discord-Bot / Python",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.14",
+        "label": "Python 3.14"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.13",
+        "label": "Python 3.13"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.12",
+        "label": "Python 3.12"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.11",
+        "label": "Python 3.11"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.10",
+        "label": "Python 3.10"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.9",
+        "label": "Python 3.9"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.8",
+        "label": "Python 3.8"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:python_3.7",
+        "label": "Python 3.7"
+      }
+    ],
+    "install": {
+      "image": "python:3.12-slim-bookworm",
+      "script": "#!/bin/bash\n# Python App Installation Script\n#\n# Server Files: /mnt/server\napt update\napt install -y git curl jq file unzip make gcc g++ libtool\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nif [ \"${USER_UPLOAD}\" == \"true\" ] || [ \"${USER_UPLOAD}\" == \"1\" ]; then\n    echo -e \"assuming user knows what they are doing have a good day.\"\n    exit 0\nfi\n\n## add git ending if it's not on the address\nif [[ ${REPO_ADDRESS} != *.git ]]; then\n    REPO_ADDRESS=${REPO_ADDRESS}.git\nfi\n\nif [ -z \"${USERNAME}\" ] && [ -z \"${ACCESS_TOKEN}\" ]; then\n    echo -e \"using anon api call\"\nelse\n    REPO_ADDRESS=\"https://${USERNAME}:${ACCESS_TOKEN}@$(echo -e ${REPO_ADDRESS} | cut -d/ -f3-)\"\nfi\n\n## pull git python repo\nif [ \"$(ls -A /mnt/server)\" ]; then\n    echo -e \"/mnt/server directory is not empty.\"\n    if [ -d .git ]; then\n        echo -e \".git directory exists\"\n        if [ -f .git/config ]; then\n            echo -e \"loading info from git config\"\n            ORIGIN=$(git config --get remote.origin.url)\n        else\n            echo -e \"files found with no git config\"\n            echo -e \"closing out without touching things to not break anything\"\n            exit 10\n        fi\n    fi\n\n    if [ \"${ORIGIN}\" == \"${REPO_ADDRESS}\" ]; then\n        echo \"pulling latest from github\"\n        git pull\n    fi\nelse\n    echo -e \"/mnt/server is empty.\ncloning files into repo\"\n    if [ -z ${BRANCH} ]; then\n        echo -e \"cloning default branch\"\n        git clone ${REPO_ADDRESS} .\n    else\n        echo -e \"cloning ${BRANCH}'\"\n        git clone --single-branch --branch ${BRANCH} ${REPO_ADDRESS} .\n    fi\n\nfi\n\nexport HOME=/mnt/server\n\necho \"Installing python requirements into folder\"\nif [[ ! -z ${PY_PACKAGES} ]]; then\n    pip install -U --prefix .local ${PY_PACKAGES}\nfi\n\nif [ -f /mnt/server/requirements.txt ]; then\n    pip install -U --prefix .local -r ${REQUIREMENTS_FILE}\nfi\n\necho -e \"install complete\"\nexit 0",
+      "entrypoint": "bash"
+    },
+    "startup": "if [[ -d .git ]] && [[ \"{{AUTO_UPDATE}}\" == \"1\" ]]; then git pull; fi; if [[ ! -z \"{{PY_PACKAGES}}\" ]]; then pip install -U --prefix .local {{PY_PACKAGES}}; fi; if [[ -f /home/container/${REQUIREMENTS_FILE} ]]; then pip install -U --prefix .local -r ${REQUIREMENTS_FILE}; fi; /usr/local/bin/python /home/container/{{PY_FILE}}",
+    "features": [],
+    "variables": [
+      {
+        "env": "ACCESS_TOKEN",
+        "name": "Git-Zugriffstoken",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Token (Personal Access Token) für private Repositorys. Sonst leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Holt beim Start die neuesten Dateien aus deinem Git-Repository.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BRANCH",
+        "name": "Branch",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Welcher Branch installiert wird. Leer lassen für den Standard-Branch.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "REPO_ADDRESS",
+        "name": "Git-Repository",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Adresse deines Repositorys, z. B. https://github.com/name/projekt. Leer lassen, wenn du Dateien selbst hochlädst.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PY_FILE",
+        "name": "Startdatei",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "app.py",
+        "description": "Die Python-Datei, mit der deine Anwendung startet. Standard: app.py.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PY_PACKAGES",
+        "name": "Zusätzliche Pakete",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Weitere Python-Pakete, die beim Start installiert werden, durch Leerzeichen getrennt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "REQUIREMENTS_FILE",
+        "name": "Abhängigkeiten-Datei",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "requirements.txt",
+        "description": "Datei mit den benötigten Paketen. Standard: requirements.txt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USER_UPLOAD",
+        "name": "Eigene Dateien hochladen",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Einschalten, wenn du deine Dateien selbst hochlädst. Dann wird bei der Installation nichts heruntergeladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USERNAME",
+        "name": "Git-Benutzername",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Benutzername für private Repositorys. Sonst leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Allgemeine Vorlage für Python-Anwendungen wie Discord-Bots: lädt dein Projekt aus einem Git-Repository oder nutzt hochgeladene Dateien und installiert die Abhängigkeiten automatisch. Empfohlen: mindestens 512 MB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "change this text 1",
+      "change this text 2"
+    ],
+    "file_denylist": []
+  }
+}

@@ -1,0 +1,301 @@
+{
+  "slug": "the-front",
+  "category": "Survival",
+  "description": "Open-World-Survival-Shooter mit Crafting und Basisbau, in dem du als Widerstandskämpfer gegen ein übermächtiges Imperium antrittst. Wird über Steam installiert und kann sich beim Start aktualisieren. Empfohlen: mindestens 12 GB RAM.",
+  "icon": "builtin:axe:#fb923c",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:59.361244+01:00",
+  "gem": {
+    "icon": "builtin:axe:#fb923c",
+    "name": "The Front",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:debian",
+        "label": "SteamCMD (Debian)"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\nclear\nRED='\\033[0;31m'\nGREEN='\\033[0;32m'\nYELLOW='\\033[1;33m'\nBLUE='\\033[0;34m'\nNC='\\033[0m'\n\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}The Front  Installscript${NC}\"\necho -e \"${YELLOW}Egg by gOOvER | https://goover.dev${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates jq dos2unix\n\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}download and install steamcmd. please wait...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\necho -e \"${GREEN}..done..${NC}\"\n\n## install game using steamcmd\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${YELLOW}install game using steamcmd. please wait...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"\n\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update 1007 +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\necho -e \"${GREEN}..done..${NC}\"\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## install end\necho -e \"${BLUE}-------------------------------------------------${NC}\"\necho -e \"${GREEN}Installation completed...${NC}\"\necho -e \"${BLUE}-------------------------------------------------${NC}\"",
+      "entrypoint": "bash"
+    },
+    "startup": "./ProjectWar/Binaries/Linux/TheFrontServer  ProjectWar_Start?DedicatedServer -server -game -log -ServerTags=\"{{SRV_TAGS}}\" -UseSteamSocket={{STEAMSOCKET}} -Port=\"{{SERVER_PORT}}\" -BeaconPort=\"{{BEACON_PORT}}\" -ShutDownServicePort=\"{{SHUTDOWN_PORT}}\" -QueryPort=\"{{QUERY_PORT}}\" -ConfigServerName=\"{{CFG_NAME}}\" -OutIPAddress={{SERVER_IP}} -UserDir=\"/home/container/TheFrontManager/{{CFG_NAME}}/\" -ServerName=\"{{SRV_NAME}}\" -EnableParallelCharacterMovementTickFunction -EnableParallelCharacterTickFunction -UseDynamicPhysicsScene -Game.PhysicsVehicle=false -ansimalloc -Game.MaxFrameRate=35 -MaxQueueSize=50 -QueueValidTime=120 -QueueThreshold={{MAX_PLAYERS}} -ServerFightModeType={{GAMEMODE}} -IsCanSelfDamage={{SELFDMG}} -IsCanFriendDamage={{DMGALLIES}} -SaveWorldInterval={{SRV_SAVETIME}} -GMOverlapRatio=2 -GreenHand={{GREENHAND}} -SensitiveWords={{SENSITIVE_WORDS}} -UseACE={{ANTI_CHEAT}} -ServerAdminAccounts=\"{{SRV_ADMIN}}\" -IsShowGmTitle={{ADMIN_LABEL}} -ServerPassword={{SRV_PW}}",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "SRV_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:50"
+        ],
+        "default": "The Front Server",
+        "description": "So heißt dein Server in der Serverliste. Bitte ohne Leer- und Sonderzeichen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer",
+          "between:1,80"
+        ],
+        "default": "10",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen (1–80). Standard: 10.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "CFG_NAME",
+        "name": "Name des Spielstands",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "new",
+        "description": "Ordnername, unter dem deine Welt gespeichert wird. Bitte ohne Leer- und Sonderzeichen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_PW",
+        "name": "Serverpasswort",
+        "rules": [
+          "nullable"
+        ],
+        "default": "",
+        "description": "Passwort zum Betreten des Servers. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "GAMEMODE",
+        "name": "PvE-Modus",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Aus = Spieler können sich bekämpfen (PvP), an = nur gegen die Umgebung (PvE).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAMSOCKET",
+        "name": "Steam-Netzwerk nutzen",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Leitet Verbindungen über Steam-Server um. Nur nötig ohne öffentliche IP, erhöht die Verzögerung. Standard: aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SELFDMG",
+        "name": "Eigenschaden",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Ob Spieler sich selbst Schaden zufügen können (true = ja, false = nein).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DMGALLIES",
+        "name": "Schaden an Teammitgliedern",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Ob Mitglieder eines Trupps sich gegenseitig verletzen können (true = ja, false = nein).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_ADMIN",
+        "name": "Server-Admins",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Steam-IDs (17-stellig) der Admins, durch Semikolon getrennt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ADMIN_LABEL",
+        "name": "Admin-Abzeichen anzeigen",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Zeigt bei Admins ein besonderes Symbol an (true = ja, false = nein).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_SAVETIME",
+        "name": "Speicherintervall (Sekunden)",
+        "rules": [
+          "required",
+          "integer",
+          "between:150,600"
+        ],
+        "default": "300",
+        "description": "Wie oft die Welt gespeichert wird (150–600). Standard: 300 (5 Minuten).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "GREENHAND",
+        "name": "Neulingsschutz",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Neue Charaktere erhalten anfangs einen Schutz (true = an, false = aus).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_TAGS",
+        "name": "Server-Tags",
+        "rules": [
+          "nullable"
+        ],
+        "default": "",
+        "description": "Bis zu 5 Merkmale für die Serverliste als Zahlen: 0 = PvP, 1 = PvE, 2 = EP-Multiplikator, 3 = Sammelrate, 4 = Inventar behalten, 5 = Wipe alle 45 Tage, 6 = alle 15 Tage, 7 = alle 30 Tage, 8 = alle 60 Tage.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ANTI_CHEAT",
+        "name": "Anti-Cheat",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Schaltet den Schutz gegen Cheater ein (true = an, false = aus).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SENSITIVE_WORDS",
+        "name": "Schimpfwörter erlauben",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Bei false werden Schimpfwörter im Chat gefiltert. Standard: true.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Lädt beim Start die neueste Version über Steam.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "2334200",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "BEACON_PORT",
+        "name": "Beacon-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "27016",
+        "description": "Zusätzlicher Netzwerk-Port des Servers (Spielport + 1).",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Query-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "27017",
+        "description": "Port für Serverabfragen, z. B. für die Serverliste (Spielport + 2).",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "SHUTDOWN_PORT",
+        "name": "Shutdown-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "27018",
+        "description": "Port zum sauberen Herunterfahren des Servers (Spielport + 3).",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "WINDOWS_INSTALL",
+        "name": "Windows-Installation",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Open-World-Survival-Shooter mit Crafting und Basisbau, in dem du als Widerstandskämpfer gegen ein übermächtiges Imperium antrittst. Wird über Steam installiert und kann sich beim Start aktualisieren. Empfohlen: mindestens 12 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "LogLoad: (Engine Initialization) "
+    ],
+    "file_denylist": []
+  }
+}

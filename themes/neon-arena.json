@@ -1,0 +1,39 @@
+{
+  "name": "Neon Arena",
+  "author": "NexoraGamePanel",
+  "description": "Gaming-Look: Pink und Cyan, runde Buttons, Raster im Hintergrund.",
+  "style": {
+    "theme": "dark",
+    "preset": "neon-arena",
+    "colors": {
+      "bg": "#09060f",
+      "surface": "#120c1c",
+      "surface-2": "#1a1228",
+      "line": "#2e1f45",
+      "fg": "#f5ecff",
+      "muted": "#a493bd",
+      "accent": "#ff2e88",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "medium",
+    "font": "system",
+    "heading_font": "mono",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "elevated",
+    "button_style": "gradient",
+    "button_shape": "pill",
+    "header_style": "gradient",
+    "nav_style": "soft",
+    "app_background": "grid",
+    "background_dim": 60,
+    "accent2": "#00e5ff",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Eis",
+  "author": "NexoraGamePanel",
+  "description": "Kühles Hell mit Glas-Effekt und Türkis-Violett-Verlauf.",
+  "style": {
+    "theme": "light",
+    "preset": "ice",
+    "colors": {
+      "bg": "#eef4fa",
+      "surface": "#ffffff",
+      "surface-2": "#e8f0f8",
+      "line": "#d6e2ee",
+      "fg": "#102030",
+      "muted": "#587089",
+      "accent": "#0891b2",
+      "ok": "#059669",
+      "warn": "#d97706",
+      "bad": "#dc2626"
+    },
+    "radius": "large",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "glass",
+    "button_style": "gradient",
+    "button_shape": "default",
+    "header_style": "transparent",
+    "nav_style": "soft",
+    "app_background": "gradient",
+    "background_dim": 60,
+    "accent2": "#7c3aed",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

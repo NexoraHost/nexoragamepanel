@@ -1,0 +1,45 @@
+[package]
+name = "nexo-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nexo-common.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+base64.workspace = true
+argon2 = "0.5"
+sha2 = "0.10"
+hex = "0.4"
+chacha20poly1305 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+mongodb = "3"
+flate2 = "1"
+tempfile = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+rustls.workspace = true
+mimalloc.workspace = true
+futures-util = "0.3"
+regex = "1"
+libc = "0.2"
+hmac = "0.12"
+sha1 = "0.10"
+md-5 = "0.10"
+data-encoding = "2"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "rustls-platform-verifier", "ring", "hostname"] }
+subtle = "2"
+
+[dev-dependencies]

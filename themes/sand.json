@@ -1,0 +1,39 @@
+{
+  "name": "Sand",
+  "author": "NexoraGamePanel",
+  "description": "Warmes Hell mit Serifen-Überschriften und Terrakotta-Akzent.",
+  "style": {
+    "theme": "light",
+    "preset": "sand",
+    "colors": {
+      "bg": "#f8f4ec",
+      "surface": "#fffdf8",
+      "surface-2": "#f1ebdf",
+      "line": "#e5dccb",
+      "fg": "#231c12",
+      "muted": "#6f6250",
+      "accent": "#c2410c",
+      "ok": "#059669",
+      "warn": "#d97706",
+      "bad": "#dc2626"
+    },
+    "radius": "medium",
+    "font": "system",
+    "heading_font": "serif",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "bordered",
+    "button_style": "solid",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "line",
+    "app_background": "dots",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

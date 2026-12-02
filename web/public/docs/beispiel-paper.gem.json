@@ -1,0 +1,131 @@
+{
+  "format": "nexoforge/v1",
+  "name": "Minecraft: Paper",
+  "description": "Schneller Server mit Plugins (Bukkit/Spigot/Paper). Lädt beim Start den neuesten Build der gewählten Version.",
+  "author": "NexoraGamePanel (Installationswege nach Pelican Eggs, MIT)",
+  "icon": "builtin:pickaxe:#4ade80",
+  "images": [
+    {
+      "label": "Java 25",
+      "image": "ghcr.io/pterodactyl/yolks:java_25"
+    },
+    {
+      "label": "Java 21",
+      "image": "ghcr.io/pterodactyl/yolks:java_21"
+    },
+    {
+      "label": "Java 17",
+      "image": "ghcr.io/pterodactyl/yolks:java_17"
+    },
+    {
+      "label": "Java 11",
+      "image": "ghcr.io/pterodactyl/yolks:java_11"
+    },
+    {
+      "label": "Java 8",
+      "image": "ghcr.io/pterodactyl/yolks:java_8"
+    }
+  ],
+  "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -Dterminal.jline=false -Dterminal.ansi=true {{JVM_FLAGS}} -jar {{SERVER_JARFILE}} nogui",
+  "stop": {
+    "type": "command",
+    "value": "stop"
+  },
+  "done_markers": [
+    ")! For help, type "
+  ],
+  "config_files": [
+    {
+      "path": "eula.txt",
+      "parser": "properties",
+      "find": {
+        "eula": "{{env.MINECRAFT_EULA}}"
+      }
+    },
+    {
+      "path": "server.properties",
+      "parser": "properties",
+      "find": {
+        "server-ip": "",
+        "server-port": "{{server.build.default.port}}",
+        "query.port": "{{server.build.default.port}}"
+      }
+    }
+  ],
+  "install": {
+    "image": "ghcr.io/pterodactyl/installers:alpine",
+    "entrypoint": "ash",
+    "script": "#!/bin/ash\n# Installation und Update vor jedem Start (NEXO_UPDATE=1): lädt nur, wenn es etwas Neues gibt.\nset -u\ncd /mnt/server\nUA=\"NexoraGamePanel-Gem\"\nJAR=\"${SERVER_JARFILE:-server.jar}\"\nV=\"${MINECRAFT_VERSION:-latest}\"\nfail() { echo \"$1\"; [ \"${NEXO_UPDATE:-0}\" = \"1\" ] && exit 0 || exit 1; }\nlatest_release() { curl -sf -A \"$UA\" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.latest.release'; }\nB=\"${BUILD_NUMBER:-latest}\"\nAPI=https://fill.papermc.io/v3/projects/paper\n[ \"$V\" = \"latest\" ] && V=$(latest_release)\nINFO=$(curl -sf -A \"$UA\" \"$API/versions/$V/builds/$B\") || {\n  # neueste Version dieses Projekts, falls die Minecraft-Version noch nicht unterstützt wird\n  [ \"${MINECRAFT_VERSION:-latest}\" = \"latest\" ] && V=$(curl -sf -A \"$UA\" \"$API\" | jq -r '.versions | to_entries | .[0].value[0]') && INFO=$(curl -sf -A \"$UA\" \"$API/versions/$V/builds/$B\")\n}\n[ -n \"${INFO:-}\" ] || fail \"Paper $V (Build $B) nicht gefunden oder Download-Server nicht erreichbar\"\nID=$(echo \"$INFO\" | jq -r '.id'); URL=$(echo \"$INFO\" | jq -r '.downloads.\"server:default\".url'); SHA=$(echo \"$INFO\" | jq -r '.downloads.\"server:default\".checksums.sha256')\nif [ -f \"$JAR\" ] && [ \"$(cat .gem-build 2>/dev/null)\" = \"paper-$V-$ID\" ]; then echo \"Paper $V ist aktuell (Build $ID)\"; exit 0; fi\necho \"Lade Paper $V, Build $ID …\"\ncurl -sfL -A \"$UA\" -o \"$JAR.neu\" \"$URL\" || { rm -f \"$JAR.neu\"; fail \"Download fehlgeschlagen\"; }\n[ \"$(sha256sum \"$JAR.neu\" | cut -d' ' -f1)\" = \"$SHA\" ] || { rm -f \"$JAR.neu\"; fail \"Prüfsumme stimmt nicht – Download verworfen\"; }\nmv \"$JAR.neu\" \"$JAR\"; echo \"paper-$V-$ID\" > .gem-build\n\necho \"$V\" > .mc-version\nif [ ! -f server.properties ]; then\n  printf 'server-port=%s\\nmotd=Ein Minecraft-Server\\n' \"${SERVER_PORT:-25565}\" > server.properties\nfi\necho \"Fertig: Paper $V, Build $ID\"\n"
+  },
+  "update": {},
+  "variables": [
+    {
+      "name": "Minecraft-Version",
+      "description": "„latest“ = neueste Version, sonst z. B. 1.21.4 oder 26.3. Wird beim nächsten Start geladen.",
+      "env": "MINECRAFT_VERSION",
+      "default": "latest",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": [
+        "required",
+        "string",
+        "regex:/^(latest|[0-9]+\\.[0-9]+(\\.[0-9]+)?)$/"
+      ]
+    },
+    {
+      "name": "Build",
+      "description": "„latest“ = neuester stabiler Build, sonst eine feste Build-Nummer.",
+      "env": "BUILD_NUMBER",
+      "default": "latest",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": [
+        "required",
+        "regex:/^(latest|[0-9]+)$/"
+      ]
+    },
+    {
+      "name": "Minecraft-EULA akzeptiert",
+      "description": "Ohne Zustimmung zur Minecraft-EULA (aka.ms/MinecraftEULA) startet der Server nicht.",
+      "env": "MINECRAFT_EULA",
+      "default": "false",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": [
+        "required",
+        "in:true,false"
+      ]
+    },
+    {
+      "name": "Zusätzliche Java-Parameter",
+      "description": "Optional, für Fortgeschrittene – z. B. -XX:+UseG1GC. Nur Parameter, die mit - beginnen.",
+      "env": "JVM_FLAGS",
+      "default": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": [
+        "nullable",
+        "string",
+        "max:300",
+        "regex:/^( *-[A-Za-z0-9:+=._,%/-]+)* *$/"
+      ]
+    },
+    {
+      "name": "Server-Datei",
+      "description": "Wird automatisch verwaltet.",
+      "env": "SERVER_JARFILE",
+      "default": "server.jar",
+      "user_viewable": false,
+      "user_editable": false,
+      "rules": [
+        "required",
+        "regex:/^[A-Za-z0-9._-]+\\.jar$/"
+      ]
+    }
+  ],
+  "features": [
+    "eula",
+    "java_version"
+  ],
+  "file_denylist": []
+}

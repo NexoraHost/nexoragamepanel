@@ -1,0 +1,39 @@
+{
+  "name": "Lava",
+  "author": "NexoraGamePanel",
+  "description": "Kräftiges Orange-Rot mit Verlaufs-Kopfleiste.",
+  "style": {
+    "theme": "dark",
+    "preset": "lava",
+    "colors": {
+      "bg": "#120a08",
+      "surface": "#1b110e",
+      "surface-2": "#251813",
+      "line": "#38241c",
+      "fg": "#f4e9e4",
+      "muted": "#aa958b",
+      "accent": "#f97316",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "medium",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "bordered",
+    "button_style": "gradient",
+    "button_shape": "default",
+    "header_style": "gradient",
+    "nav_style": "soft",
+    "app_background": "gradient",
+    "background_dim": 60,
+    "accent2": "#ef4444",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

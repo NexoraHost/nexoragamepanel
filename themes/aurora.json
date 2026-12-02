@@ -1,0 +1,39 @@
+{
+  "name": "Aurora",
+  "author": "NexoraGamePanel",
+  "description": "Glas-Karten über einem Nordlicht-Verlauf, Buttons mit Farbverlauf.",
+  "style": {
+    "theme": "dark",
+    "preset": "aurora",
+    "colors": {
+      "bg": "#070b14",
+      "surface": "#0f1626",
+      "surface-2": "#162036",
+      "line": "#24314d",
+      "fg": "#e8eefb",
+      "muted": "#8d9bb8",
+      "accent": "#22d3ee",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "large",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "glass",
+    "button_style": "gradient",
+    "button_shape": "default",
+    "header_style": "transparent",
+    "nav_style": "solid",
+    "app_background": "gradient",
+    "background_dim": 60,
+    "accent2": "#a855f7",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

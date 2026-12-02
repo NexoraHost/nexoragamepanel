@@ -1,0 +1,62 @@
+# Baut bei einem Tag „v<Version>“ (z. B. v0.2.0) Panel und Node, signiert das Manifest und
+# veröffentlicht alles als GitHub-Release. Installierte Panels finden das Update automatisch.
+#
+# Einmalig einrichten: Repository → Settings → Secrets and variables → Actions →
+#   RELEASE_SIGNING_KEY = Inhalt des privaten Ed25519-Release-Schlüssels (PEM).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag passt zur Version in Cargo.toml
+        run: |
+          v="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME passt nicht zu Cargo.toml ($v)"; exit 1; }
+
+      - name: Werkzeuge
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools zstd file
+          rustup toolchain install stable --profile minimal
+          rustup target add x86_64-unknown-linux-musl
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test --locked -p nexo-common -p nexo-panel -p nexo-node
+
+      - name: Release bauen und signieren
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$RELEASE_SIGNING_KEY" ] || { echo "Secret RELEASE_SIGNING_KEY fehlt"; exit 1; }
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/release.pem"
+          RELEASE_KEY="$RUNNER_TEMP/release.pem" scripts/build-release.sh "$RUNNER_TEMP/out"
+          rm -f "$RUNNER_TEMP/release.pem"
+
+      - name: GitHub-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/* \
+            --title "NexoraGamePanel ${GITHUB_REF_NAME#v}" --generate-notes

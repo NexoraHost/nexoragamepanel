@@ -1,0 +1,463 @@
+{
+  "slug": "dayz",
+  "category": "Survival",
+  "description": "Zombie-Überlebensspiel in einer verseuchten Welt mit Mod-Unterstützung über den Steam Workshop; aktualisiert sich beim Start über Steam. Der Kunde hinterlegt sein Steam-Konto, das das Spiel besitzt; die Installation startet danach von selbst. Empfohlen: mindestens 8 GB RAM.",
+  "icon": "builtin:skull:#f87171",
+  "version": 2,
+  "updated_at": "2026-11-29T22:23:17.818157+01:00",
+  "gem": {
+    "icon": "builtin:skull:#f87171",
+    "name": "DayZ",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/games:dayz",
+        "label": "ghcr.io/parkervcp/games:dayz"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n\n## File: Pterodactyl DayZ Egg - egg-pterodactyl-day-z.json\n## Author: David Wolfe (Red-Thirten)\n## Date: 2024/07/04\n## License: MIT License\n## Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\nexport HOME=/mnt/server\nCONFIG_URL=\"https://raw.githubusercontent.com/pelican-eggs/games-steamcmd/main/dayz/config/serverDZ.cfg\"\nMISSIONS_GITHUB_PACKAGE=\"BohemiaInteractive/DayZ-Central-Economy\"\n\n## Download and install SteamCMD\ncd /tmp\nmkdir -p $HOME/steamcmd $HOME/steamapps\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C $HOME/steamcmd\ncd $HOME/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\n\nif [ \"$SKIP_INSTALL\" -eq 1 ]; then\n    # This is for the minority of hosts who want to install this server with Steam Guard enabled.\n    # Please read the README for instructions on how to do this properly!\n    echo -e '\"Skip Game Server Install\" variable is set to enabled!'\n    echo -e \"\\tOnly SteamCMD will be installed...\"\n    ./steamcmd.sh +quit\nelse\n    # Install/Verify game server using SteamCMD\n    # SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\n    for _nf_try in 1 2 3; do\n      ./steamcmd.sh +force_install_dir $HOME \"+login \\\"${STEAM_USER}\\\" \\\"${STEAM_PASS}\\\"\" +app_update ${STEAMCMD_APPID} $( [[ -z ${STEAMCMD_BETAID} ]] || printf %s \"-beta ${STEAMCMD_BETAID}\" ) $( [[ -z ${STEAMCMD_BETAPASS} ]] || printf %s \"-betapassword ${STEAMCMD_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n      grep -q 'Success! App' /tmp/steamcmd.log && break\n      echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\n    done\nfi\necho -e \"\"\n\n# Set up 32 and 64 bit libraries\nmkdir -p $HOME/.steam/sdk{32,64}\ncp -v linux32/steamclient.so $HOME/.steam/sdk32/steamclient.so\ncp -v linux64/steamclient.so $HOME/.steam/sdk64/steamclient.so\n\n## DayZ Setup\ncd $HOME\n\n# Check for successful server binary installation\nif [ ! -f DayZServer ] && [ \"$SKIP_INSTALL\" -ne 1 ]; then\n    echo -e \"\\n\\n[ERROR] SteamCMD failed to install the DayZ Dedicated Server!\"\n    echo -e \"\\tTry reinstalling the server again.\\n\"\n    exit 1\nfi\n\n# Download default serverDZ.cfg if it is missing or empty (occurs when Steam account *owns* the DayZ game)\nif [ ! -f serverDZ.cfg ] || [ ! -s serverDZ.cfg ]; then\n    echo -e \"'serverDZ.cfg' is missing or empty. Downloading default config file...\"\n    curl -LO ${CONFIG_URL}\n    if [ ! -f serverDZ.cfg ]; then\n        echo -e \"\\n\\n[ERROR] Failed to download default server config file!\"\n        exit 1\n    fi\n    chmod 644 serverDZ.cfg\nfi\n\n# Add required 'steamQueryPort' parameter to the end of serverDZ.cfg (if it's missing)\nif ! grep -q \"steamQueryPort\" serverDZ.cfg; then\n    echo -e \"Adding additional required parameters to the end of 'serverDZ.cfg'...\"\n    cat >> serverDZ.cfg << EOL\n\n\nsteamQueryPort = ${QUERY_PORT};\nEOL\nfi\n\n# Download vanilla mission files if they are missing (occurs when Steam account *does not own* the DayZ game)\nif { [ ! -d \"mpmissions\" ] || [ -z \"$(ls -A mpmissions 2>/dev/null)\" ]; } && [ \"$SKIP_INSTALL\" -ne 1 ]; then\n    echo -e \"[WARNING] The Steam account used to install this server does not own the DayZ game!\"\n    echo -e \"\\tVanilla mission files will have to be MANUALLY updated in the future if they update! (See Egg's README for instructions)\"\n    echo -e \"\\tDownloading and installing vanilla mission files...\"\n    mkdir -p $HOME/mpmissions\n    cd $HOME/mpmissions\n    LATEST_JSON=$(curl --silent \"https://api.github.com/repos/${MISSIONS_GITHUB_PACKAGE}/releases/latest\")\n    DOWNLOAD_URL=$(echo ${LATEST_JSON} | jq -r .tarball_url)\n    curl -Lo mpmissions.tar.gz ${DOWNLOAD_URL}\n    if [ ! -f mpmissions.tar.gz ]; then\n        echo -e \"\\n\\n[ERROR] Failed to download vanilla mission files!\"\n        exit 1\n    fi\n    tar -xzvf mpmissions.tar.gz --strip-components=1 --wildcards '*/dayzOffline.chernarusplus/*' '*/dayzOffline.enoch/*'\n    rm -f mpmissions.tar.gz\nfi\n\n# Check for BattlEye RCon configuration\nmkdir -p $HOME/battleye\ncd $HOME/battleye\nif [ ! -f beserver_x64.cfg ]; then\n    echo -e \"Creating BattlEye RCon Configuration...\"\n    cat > beserver_x64.cfg << EOF\nRConPort ${RCON_PORT}\nRConPassword ${RCON_PASSWORD}\nRestrictRCon 0\nEOF\nfi\n\necho -e \"\\nDayZ Dedicated Server successfully installed!\\n\"",
+      "entrypoint": "/bin/bash"
+    },
+    "startup": "./{{SERVER_BINARY}} -port={{SERVER_PORT}} -profiles=profiles -bepath=./ -config=serverDZ.cfg -mod={{CLIENT_MODS}} -serverMod={{SERVERMODS}} {{STARTUP_PARAMS}}",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "QUERY_PORT",
+        "name": "Steam-Abfrage-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "27016",
+        "description": "UDP-Port für die Steam-Serverliste, damit der Server im Spiel gefunden wird.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "STEAM_USER",
+        "name": "Steam-Benutzername",
+        "rules": [
+          "nullable",
+          "string",
+          "max:256",
+          "not_in:anonymous"
+        ],
+        "default": "",
+        "license": true,
+        "description": "Dein Steam-Konto, das DayZ besitzt (am besten ein Zweitkonto mit abgeschaltetem Steam Guard). Die Installation startet automatisch, sobald Benutzername und Passwort eingetragen sind.",
+        "license_url": "https://store.steampowered.com/app/221100/",
+        "user_editable": true,
+        "user_viewable": true,
+        "license_install": true
+      },
+      {
+        "env": "STEAM_PASS",
+        "name": "Steam-Passwort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:256"
+        ],
+        "default": "",
+        "license": true,
+        "description": "Passwort zu diesem Steam-Konto. Wird im Panel nie wieder angezeigt, auch nicht für Unterbenutzer.",
+        "license_url": "https://store.steampowered.com/app/221100/",
+        "user_editable": true,
+        "user_viewable": true,
+        "license_install": true
+      },
+      {
+        "env": "DISABLE_MOD_UPDATES",
+        "name": "Technische Einstellung",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "STEAMCMD_ATTEMPTS",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "3",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "SKIP_INSTALL",
+        "name": "Technische Einstellung",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "UPDATE_SERVER",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Prüft beim Start auf Server- und Mod-Updates und installiert sie. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_HOSTNAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "DayZ Server",
+        "description": "Name, der in der Serverliste angezeigt wird.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Max. Spieler",
+        "rules": [
+          "required",
+          "integer",
+          "gt:0"
+        ],
+        "default": "64",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWORD",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort zum Beitreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ADMIN_PASSWORD",
+        "name": "Admin-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort, mit dem man sich im Spiel als Admin anmeldet.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "2305",
+        "description": "Port für Fernsteuerung, z. B. durch Tools oder BattleMetrics. Empfohlen: Spiel-Port + 3.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PASSWORD",
+        "name": "RCON-Passwort",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "",
+        "description": "Passwort für den Fernzugriff per RCON.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MOD_FILE",
+        "name": "Mod-Liste (aus dem DayZ-Launcher)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "modlist.html",
+        "description": "Dateiname einer exportierten Mod-Liste (HTML). Lade die Datei ins Hauptverzeichnis hoch; die Mods werden dann installiert und geladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MODIFICATIONS",
+        "name": "Zusätzliche Mods",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Mod-Ordner aus dem Hauptverzeichnis, die zusätzlich geladen werden, getrennt mit Semikolon. Für selbst hochgeladene Mods.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VERIFY_SIGNATURES",
+        "name": "Signaturen prüfen",
+        "rules": [
+          "required",
+          "string",
+          "in:0,2"
+        ],
+        "default": "2",
+        "description": "Stellt sicher, dass alle Spieler dieselben Mod-Versionen wie der Server nutzen, sonst werden sie gekickt. 2 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ENFORCE_BUILD",
+        "name": "Spielversion erzwingen",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Nur Spieler mit derselben Spielversion wie der Server dürfen beitreten. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_VON",
+        "name": "Sprachchat deaktivieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Schaltet den Sprachchat im Spiel ab. 1 = Sprachchat aus, 0 = an.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VON_QUALITY",
+        "name": "Sprachchat-Qualität",
+        "rules": [
+          "required",
+          "integer",
+          "between:0,30"
+        ],
+        "default": "20",
+        "description": "Qualität des Sprachchats von 0 bis 30; höher ist besser. Standard: 20.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_THIRD",
+        "name": "Third-Person-Ansicht deaktivieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Verbietet die Ansicht von hinten. 1 = deaktiviert, 0 = erlaubt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_CROSSHAIR",
+        "name": "Fadenkreuz deaktivieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Blendet das Fadenkreuz aus. 1 = aus, 0 = sichtbar.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_PERSONAL_LIGHT",
+        "name": "Persönliches Licht deaktivieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Schaltet das Umgebungslicht um jeden Spieler in der Nacht ab. 1 = aus, 0 = an.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "LIGHTING_CONFIG",
+        "name": "Dunklere Nächte",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Macht die Nächte realistischer dunkel, ohne Lampe sieht man dann kaum etwas. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PERSISTENT_TIME",
+        "name": "Spielzeit speichern",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Speichert die Spielzeit, sodass der Server nach einem Neustart dort weitermacht. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "TIME_MULT",
+        "name": "Zeitfaktor",
+        "rules": [
+          "required",
+          "integer",
+          "between:0,24"
+        ],
+        "default": "12",
+        "description": "Wie schnell die Spielzeit läuft. Bei 12 vergeht ein Spieltag in 2 Stunden. Standard: 12.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "NIGHT_MULT",
+        "name": "Nacht-Faktor",
+        "rules": [
+          "required",
+          "numeric",
+          "between:0.1,64"
+        ],
+        "default": "1",
+        "description": "Zusätzlicher Faktor für die Nacht, wird mit dem Zeitfaktor multipliziert. Höher = Nächte vergehen schneller. Standard: 1.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MODS_LOWERCASE",
+        "name": "Mod-Dateien klein schreiben (Reparatur)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Wandelt Ordner und Dateien der Mods in Kleinbuchstaben um, um Ladefehler zu vermeiden. Nur bei Problemen einmal aktivieren. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VALIDATE_SERVER",
+        "name": "Server-Dateien prüfen (Reparatur)",
+        "rules": [
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Prüft beim Start alle Server-Dateien. Verlängert den Start deutlich, nur bei Problemen nutzen. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVERMODS",
+        "name": "Nur-Server-Mods (erweitert)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Mod-Ordner, die nur auf dem Server laufen und von Spielern nicht benötigt werden. Mit Semikolon trennen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "STARTUP_PARAMS",
+        "name": "Zusätzliche Startparameter (erweitert)",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "-dologs -adminlog -netlog -freezecheck",
+        "description": "Weitere Start-Optionen für den Server. Nur ändern, wenn du die Bedeutung kennst.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_BINARY",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "in:DayZServer"
+        ],
+        "default": "DayZServer",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "STEAMCMD_APPID",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "integer",
+          "in:223350,1042420"
+        ],
+        "default": "223350",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Zombie-Überlebensspiel in einer verseuchten Welt mit Mod-Unterstützung über den Steam Workshop; aktualisiert sich beim Start über Steam. Der Kunde hinterlegt sein Steam-Konto, das das Spiel besitzt; die Installation startet danach von selbst. Empfohlen: mindestens 8 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "disableVoN": "disableVoN = {{env.DISABLE_VON}};",
+          "hostname =": "hostname = \"{{env.SERVER_HOSTNAME}}\";",
+          "maxPlayers": "maxPlayers = {{env.MAX_PLAYERS}};",
+          "password =": "password = \"{{env.SERVER_PASSWORD}}\";",
+          "forceSameBuild": "forceSameBuild = {{env.ENFORCE_BUILD}};",
+          "lightingConfig": "lightingConfig = {{env.LIGHTING_CONFIG}};",
+          "steamQueryPort": "steamQueryPort = {{env.QUERY_PORT}};",
+          "passwordAdmin =": "passwordAdmin = \"{{env.ADMIN_PASSWORD}}\";",
+          "vonCodecQuality": "vonCodecQuality = {{env.VON_QUALITY}};",
+          "disable3rdPerson": "disable3rdPerson = {{env.DISABLE_THIRD}};",
+          "disableCrosshair": "disableCrosshair = {{env.DISABLE_CROSSHAIR}};",
+          "verifySignatures": "verifySignatures = {{env.VERIFY_SIGNATURES}};",
+          "disablePersonalLight": "disablePersonalLight = {{env.DISABLE_PERSONAL_LIGHT}};",
+          "serverTimePersistent": "serverTimePersistent = {{env.PERSISTENT_TIME}};",
+          "serverTimeAcceleration": "serverTimeAcceleration = {{env.TIME_MULT}};",
+          "serverNightTimeAcceleration": "serverNightTimeAcceleration = {{env.NIGHT_MULT}};"
+        },
+        "path": "serverDZ.cfg",
+        "parser": "file"
+      },
+      {
+        "find": {
+          "RConPort": "RConPort {{env.RCON_PORT}}",
+          "RConPassword": "RConPassword {{env.RCON_PASSWORD}}"
+        },
+        "path": "battleye/beserver_x64.cfg",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Mission read."
+    ],
+    "file_denylist": []
+  }
+}

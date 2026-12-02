@@ -1,0 +1,170 @@
+{
+  "slug": "astroneer",
+  "category": "Survival",
+  "description": "Raumfahrt- und Erkundungsspiel, in dem du mit Freunden Planeten bereist und Basen baust. Windows-Server, läuft über Proton; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 6 GB RAM.",
+  "icon": "builtin:rocket:#38bdf8",
+  "version": 1,
+  "updated_at": "2026-11-29T22:04:55.172557+01:00",
+  "gem": {
+    "icon": "builtin:rocket:#38bdf8",
+    "name": "Astroneer",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:proton",
+        "label": "ghcr.io/parkervcp/steamcmd:proton"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\necho -e \"steam user is not set.\\n\"\necho -e \"Using anonymous user.\\n\"\nSTEAM_USER=anonymous\nSTEAM_PASS=\"\"\nSTEAM_AUTH=\"\"\nelse\necho -e \"user set to ${STEAM_USER}\"\nfi\n## download and install steamcmd\n## install end\necho \"-----------------------------------------\"\necho \"Install steamcmd\"\necho \"-----------------------------------------\"\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n## install game using steamcmd\n## install end\necho \"-----------------------------------------\"\necho \"Install game\"\necho \"-----------------------------------------\"\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "export PROTON_USE_XALIA=0; proton run ./Astro/Binaries/Win64/AstroServer-Win64-Shipping.exe",
+    "features": [],
+    "variables": [
+      {
+        "env": "PUBLIC_IP",
+        "name": "Öffentliche IP",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "",
+        "description": "Öffentliche IP-Adresse, über die sich Spieler mit dem Server verbinden.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "OWNER_NAME",
+        "name": "Name des Server-Besitzers",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "",
+        "description": "Steam-Name des Server-Besitzers (Admin).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "OWNER_GUID",
+        "name": "ID des Server-Besitzers",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "",
+        "description": "Steam-ID (GUID) des Server-Besitzers (Admin).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PWD",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "alpha_dash",
+          "between:1,100"
+        ],
+        "default": "",
+        "description": "Passwort zum Beitreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Prüft beim Start auf Server-Updates und installiert sie. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WINDOWS_INSTALL",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "1",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "728470",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "PROTON_LOG",
+        "name": "Technische Einstellung",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:60"
+        ],
+        "default": "Astroneer Server",
+        "description": "Name, der in der Serverliste angezeigt wird.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Raumfahrt- und Erkundungsspiel, in dem du mit Freunden Planeten bereist und Basen baust. Windows-Server, läuft über Proton; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 6 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "url.Port": "{{server.build.default.port}}",
+          "[SystemSettings].net.AllowEncryption": "false"
+        },
+        "path": "Astro/Saved/Config/WindowsServer/Engine.ini",
+        "parser": "ini"
+      },
+      {
+        "find": {
+          "[/Script/Astro.AstroServerSettings].PublicIP": "{{env.PUBLIC_IP}}",
+          "[/Script/Astro.AstroServerSettings].OwnerGuid": "{{env.OWNER_GUID}}",
+          "[/Script/Astro.AstroServerSettings].OwnerName": "{{env.OWNER_NAME}}",
+          "[/Script/Astro.AstroServerSettings].ServerName": "{{env.SERVER_NAME}}",
+          "[/Script/Astro.AstroServerSettings].ServerPassword": "{{env.SERVER_PWD}}",
+          "[/Script/Astro.AstroServerSettings].PlayerProperties": "(PlayerFirstJoinName=\"{{env.OWNER_NAME}}\",PlayerCategory=Admin,PlayerGuid=\"{{env.OWNER_GUID}}\",PlayerRecentJoinName=\"\")"
+        },
+        "path": "Astro/Saved/Config/WindowsServer/AstroServerSettings.ini",
+        "parser": "ini"
+      }
+    ],
+    "done_markers": [
+      "nable to use setpriority safely"
+    ],
+    "file_denylist": []
+  }
+}

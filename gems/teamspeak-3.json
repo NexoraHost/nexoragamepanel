@@ -1,0 +1,117 @@
+{
+  "slug": "teamspeak-3",
+  "category": "Voice",
+  "description": "Sprachchat-Server mit sehr guter Sprachqualität, umfangreichen Rechte- und Kanaleinstellungen und Platz für viele gleichzeitige Nutzer. Empfohlen: mindestens 512 MB RAM.",
+  "icon": "builtin:radio:#60a5fa",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:59.11181+01:00",
+  "gem": {
+    "icon": "builtin:radio:#60a5fa",
+    "name": "TeamSpeak 3",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:debian",
+        "label": "Debian"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:alpine",
+      "script": "#!/bin/ash\n# TS3 Installation Script\n#\n# Server Files: /mnt/server\n\nif [ -z ${TS_VERSION} ] || [ ${TS_VERSION} == latest ]; then\n    TS_VERSION=$(curl -sSL https://teamspeak.com/versions/server.json | jq -r '.linux.x86_64.version')\nfi\n\ncd /mnt/server\n\necho -e \"getting files from http://files.teamspeak-services.com/releases/server/${TS_VERSION}/teamspeak3-server_linux_amd64-${TS_VERSION}.tar.bz2\" \ncurl -L http://files.teamspeak-services.com/releases/server/${TS_VERSION}/teamspeak3-server_linux_amd64-${TS_VERSION}.tar.bz2 | tar -xvj --strip-components=1\ncp ./redist/libmariadb.so.2 ./",
+      "entrypoint": "ash"
+    },
+    "startup": "./ts3server default_voice_port={{SERVER_PORT}} query_port={{QUERY_PORT}} filetransfer_ip=0.0.0.0 filetransfer_port={{FILE_TRANSFER}} query_http_port={{QUERY_HTTP}} query_ssh_port={{QUERY_SSH}} query_protocols={{QUERY_PROTOCOLS_VAR}} license_accepted=1",
+    "features": [],
+    "variables": [
+      {
+        "env": "FILE_TRANSFER",
+        "name": "Dateiübertragungs-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1025,65535"
+        ],
+        "default": "30033",
+        "description": "Port für Datei-Uploads und -Downloads in TeamSpeak. Standard: 30033.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_HTTP",
+        "name": "Query-Port (HTTP)",
+        "rules": [
+          "required",
+          "integer",
+          "between:1025,65535"
+        ],
+        "default": "10080",
+        "description": "Port für die Fernsteuerung des Servers über HTTP (ServerQuery). Standard: 10080.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Query-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1025,65535"
+        ],
+        "default": "10011",
+        "description": "Port für die Fernsteuerung des Servers (ServerQuery), z. B. für Bots und Tools. Standard: 10011.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PROTOCOLS_VAR",
+        "name": "Query-Protokolle",
+        "rules": [
+          "required",
+          "string",
+          "max:12"
+        ],
+        "default": "raw,http,ssh",
+        "description": "Welche Zugänge für die Fernsteuerung offen sind, durch Komma getrennt: raw, http, ssh. Standard: raw,http,ssh.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_SSH",
+        "name": "Query-Port (SSH)",
+        "rules": [
+          "required",
+          "integer",
+          "between:1025,65535"
+        ],
+        "default": "10022",
+        "description": "Port für die Fernsteuerung des Servers über SSH (ServerQuery). Standard: 10022.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "TS_VERSION",
+        "name": "Serverversion",
+        "rules": [
+          "required",
+          "string",
+          "max:6"
+        ],
+        "default": "latest",
+        "description": "Welche TeamSpeak-3-Version installiert wird. „latest“ nimmt die neueste.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Sprachchat-Server mit sehr guter Sprachqualität, umfangreichen Rechte- und Kanaleinstellungen und Platz für viele gleichzeitige Nutzer. Empfohlen: mindestens 512 MB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "listening on 0.0.0.0:"
+    ],
+    "file_denylist": []
+  }
+}

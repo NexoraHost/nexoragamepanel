@@ -1,0 +1,285 @@
+{
+  "slug": "eco",
+  "category": "Sandbox & Bauen",
+  "description": "Eco ist ein Multiplayer-Spiel, in dem Spieler gemeinsam eine Zivilisation aufbauen, ohne das empfindliche Ökosystem der Welt zu zerstören. Der Server lädt anonym über Steam; zum Starten hinterlegt der Kunde einen Server-Token aus seinem Eco-Konto. Empfohlen: mindestens 6 GB RAM.",
+  "icon": "builtin:trees:#4ade80",
+  "version": 2,
+  "updated_at": "2026-11-29T22:23:17.878597+01:00",
+  "gem": {
+    "icon": "builtin:trees:#4ade80",
+    "name": "Eco",
+    "stop": {
+      "type": "command",
+      "value": "exit"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:dotnet",
+        "label": "SteamCMD mit .NET"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n##\n#\n# Variables\n# STEAM_USER, STEAM_PASS, STEAM_AUTH - Steam user setup. If a user has 2fa enabled it will most likely fail due to timeout. Leave blank for anon install.\n# WINDOWS_INSTALL - if it's a windows server you want to install set to 1\n# SRCDS_APPID - steam app id found here - https://developer.valvesoftware.com/wiki/Dedicated_Servers_List\n# SRCDS_BETAID - beta branch of a steam app. Leave blank to install normal branch\n# SRCDS_BETAPASS - password for a beta branch should one be required during private or closed testing phases.. Leave blank for no password.\n# INSTALL_FLAGS - Any additional SteamCMD  flags to pass during install.. Keep in mind that steamcmd auto update process in the docker image might overwrite or ignore these when it performs update on server boot.\n# AUTO_UPDATE - Adding this variable to the egg allows disabling or enabling automated updates on boot. Boolean value. 0 to disable and 1 to enable.\n#\n ##\n\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n# add below your custom commands if needed\n\nFILE=$HOME/Configs/Network.eco\nif [ -f \"$FILE\" ]; then\n  echo -e \"Network.eco found.\"\nelse  \n  echo -e \"No Network.eco found. Moving default...\"\n  cp -f $HOME/Configs/Network.eco.template $HOME/Configs/Network.eco\n  echo -e \".done..\"\nfi\n\nFILE=$HOME/Configs/Localization.eco\nif [ -f \"$FILE\" ]; then\n  echo -e \"Localization.eco found.\"\nelse  \n  echo -e \"No Localization.eco found. Moving default...\"\n  cp -f $HOME/Configs/Localization.eco.template $HOME/Configs/Localization.eco\n  echo -e \"..done..\"\nfi\n\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "./EcoServer -userToken=\"{{SLG_TOKEN}}\"",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "string",
+          "in:739590"
+        ],
+        "default": "739590",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WEB_PORT",
+        "name": "Webserver-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "3001",
+        "description": "Port für die Weboberfläche des Servers (Karte, Statistiken).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PUB_SRV",
+        "name": "Öffentlich auflisten",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "„true“ zeigt deinen Server in der Serverliste von Eco an, „false“ versteckt ihn.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_PW",
+        "name": "Serverpasswort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:20"
+        ],
+        "default": "",
+        "description": "Passwort zum Betreten des Servers. Leer lassen für einen offenen Server. Spieler auf der Whitelist brauchen kein Passwort.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:50"
+        ],
+        "default": "Hosted by panel",
+        "description": "So heißt dein Server in der Serverliste. Höchstens 50 Zeichen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "UPNP",
+        "name": "UPnP",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Automatische Portfreigabe am Router. Auf gehosteten Servern nicht nötig, daher „false“ lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neueste Version über Steam.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WEBSRVURL",
+        "name": "Webserver-Adresse",
+        "rules": [
+          "nullable",
+          "url"
+        ],
+        "default": "",
+        "description": "Öffentliche Adresse deiner Weboberfläche, z. B. http://deine-ip:3001. Kann leer bleiben.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_CON",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "-1",
+        "description": "Wie viele Spieler gleichzeitig verbunden sein dürfen. -1 = unbegrenzt (Standard).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "PLAYTIME",
+        "name": "Spielzeiten",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Bevorzugte Spielzeiten deines Servers für die Serverliste. Am einfachsten im Spiel unter Menü (Esc) → „Set Playtime“ festlegen und den Inhalt aus playtime.eco hier einfügen. Kann leer bleiben.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DEDES",
+        "name": "Ausführliche Beschreibung",
+        "rules": [
+          "nullable",
+          "string",
+          "max:50"
+        ],
+        "default": "",
+        "description": "Längere Beschreibung, die Spieler beim Anklicken deines Servers in der Serverliste sehen. Hilft, besser gefunden zu werden.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "3002",
+        "description": "Port für die Fernsteuerung des Servers per RCON.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PW",
+        "name": "RCON-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort für die Fernsteuerung per RCON. Leer lassen, wenn du RCON nicht nutzt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISCORD_SRV",
+        "name": "Discord-Einladung",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Code deiner Discord-Einladung (der Teil nach „discord.gg/“). Wird in der Serverliste angezeigt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRV_CAT",
+        "name": "Serverkategorie",
+        "rules": [
+          "required",
+          "string",
+          "in:None,Beginner,Established,BeginnerHard,Strange"
+        ],
+        "default": "None",
+        "description": "Kategorie, unter der neue Spieler deinen Server bei „New Game“ finden: None (keine), Beginner (Einsteiger), Established (fortgeschritten), BeginnerHard (Einsteiger, schwer) oder Strange (ungewöhnlich).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "LANGUAGE",
+        "name": "Sprache",
+        "rules": [
+          "required",
+          "string",
+          "in:English,French,German"
+        ],
+        "default": "English",
+        "description": "Sprache des Servers: English, French oder German.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SLG_TOKEN",
+        "name": "Eco-Server-Token",
+        "rules": [
+          "nullable",
+          "string",
+          "max:200"
+        ],
+        "default": "",
+        "license": true,
+        "description": "Server-Token aus deinem Konto bei Strange Loop Games (play.eco → Konto → Server Authentication → Generate Token). Ersetzt Benutzername und Passwort; der Server startet erst, wenn er eingetragen ist.",
+        "license_url": "https://play.eco/account",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Eco ist ein Multiplayer-Spiel, in dem Spieler gemeinsam eine Zivilisation aufbauen, ohne das empfindliche Ökosystem der Welt zu zerstören. Der Server lädt anonym über Steam; zum Starten hinterlegt der Kunde einen Server-Token aus seinem Eco-Konto. Empfohlen: mindestens 6 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "Password": "{{server.build.env.SRV_PW}}",
+          "Playtime": "{{server.build.env.PLAYTIME}}",
+          "Description": "{{server.build.env.SRV_NAME}}",
+          "UPnPEnabled": "{{server.build.env.UPNP}}",
+          "PublicServer": "{{server.build.env.PUB_SRV}}",
+          "RconPassword": "{{server.build.env.RCON_PW}}",
+          "WebServerPort": "{{server.build.env.WEB_PORT}}",
+          "DiscordAddress": "{{server.build.env.DISCORD_SRV}}",
+          "GameServerPort": "{{server.build.default.port}}",
+          "MaxConnections": "{{server.build.env.MAX_CON}}",
+          "RconServerPort": "{{server.build.env.RCON_PORT}}",
+          "ServerCategory": "{{server.build.env.SRV_CAT}}",
+          "DetailedDescription": "{{server.build.env.DEDES}}"
+        },
+        "path": "Configs/Network.eco",
+        "parser": "json"
+      },
+      {
+        "find": {
+          "Language": "{{server.build.env.LANGUAGE}}"
+        },
+        "path": "Configs/Localization.eco",
+        "parser": "json"
+      }
+    ],
+    "done_markers": [
+      "Web Server now listening on:"
+    ],
+    "file_denylist": []
+  }
+}

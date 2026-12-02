@@ -1,0 +1,139 @@
+{
+  "slug": "minecraft-purpur",
+  "category": "Minecraft",
+  "description": "Paper-Variante mit vielen zusätzlichen Einstellungen für Gameplay und Leistung. Plugins wie bei Paper.",
+  "icon": "builtin:pickaxe:#c084fc",
+  "version": 1,
+  "updated_at": "2026-11-16T00:27:36.681281+01:00",
+  "gem": {
+    "icon": "builtin:pickaxe:#c084fc",
+    "name": "Minecraft: Purpur",
+    "stop": {
+      "type": "command",
+      "value": "stop"
+    },
+    "author": "NexoraGamePanel (Installationswege nach Pelican Eggs, MIT)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_25",
+        "label": "Java 25"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_21",
+        "label": "Java 21"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_17",
+        "label": "Java 17"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_11",
+        "label": "Java 11"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_8",
+        "label": "Java 8"
+      }
+    ],
+    "update": {},
+    "install": {
+      "image": "ghcr.io/pterodactyl/installers:alpine",
+      "script": "#!/bin/ash\n# Installation und Update vor jedem Start (NEXO_UPDATE=1): lädt nur, wenn es etwas Neues gibt.\nset -u\ncd /mnt/server\nUA=\"NexoraGamePanel-Gem\"\nJAR=\"${SERVER_JARFILE:-server.jar}\"\nV=\"${MINECRAFT_VERSION:-latest}\"\nfail() { echo \"$1\"; [ \"${NEXO_UPDATE:-0}\" = \"1\" ] && exit 0 || exit 1; }\nlatest_release() { curl -sf -A \"$UA\" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.latest.release'; }\nB=\"${BUILD_NUMBER:-latest}\"\nAPI=https://api.purpurmc.org/v2/purpur\n[ \"$V\" = \"latest\" ] && V=$(latest_release)\ncurl -sf -A \"$UA\" \"$API/$V\" >/dev/null || { [ \"${MINECRAFT_VERSION:-latest}\" = \"latest\" ] && V=$(curl -sf -A \"$UA\" \"$API\" | jq -r '.versions[-1]'); }\nID=$B; [ \"$B\" = \"latest\" ] && ID=$(curl -sf -A \"$UA\" \"$API/$V\" | jq -r '.builds.latest')\n[ -n \"$ID\" ] && [ \"$ID\" != \"null\" ] || fail \"Purpur $V nicht gefunden oder Download-Server nicht erreichbar\"\nif [ -f \"$JAR\" ] && [ \"$(cat .gem-build 2>/dev/null)\" = \"purpur-$V-$ID\" ]; then echo \"Purpur $V ist aktuell (Build $ID)\"; exit 0; fi\nMD5=$(curl -sf -A \"$UA\" \"$API/$V/$ID\" | jq -r '.md5')\necho \"Lade Purpur $V, Build $ID …\"\ncurl -sfL -A \"$UA\" -o \"$JAR.neu\" \"$API/$V/$ID/download\" || { rm -f \"$JAR.neu\"; fail \"Download fehlgeschlagen\"; }\n[ \"$(md5sum \"$JAR.neu\" | cut -d' ' -f1)\" = \"$MD5\" ] || { rm -f \"$JAR.neu\"; fail \"Prüfsumme stimmt nicht – Download verworfen\"; }\nmv \"$JAR.neu\" \"$JAR\"; echo \"purpur-$V-$ID\" > .gem-build\n\necho \"$V\" > .mc-version\nif [ ! -f server.properties ]; then\n  printf 'server-port=%s\\nmotd=Ein Minecraft-Server\\n' \"${SERVER_PORT:-25565}\" > server.properties\nfi\necho \"Fertig: Purpur $V, Build $ID\"\n",
+      "entrypoint": "ash"
+    },
+    "startup": "java --add-modules=jdk.incubator.vector -Xms128M -XX:MaxRAMPercentage=85.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -Dusing.aikars.flags=https://mcflags.emc.gs -Daikars.new.flags=true -Dterminal.jline=false -Dterminal.ansi=true {{JVM_FLAGS}} -jar {{SERVER_JARFILE}} nogui",
+    "features": [
+      "eula",
+      "java_version"
+    ],
+    "variables": [
+      {
+        "env": "MINECRAFT_VERSION",
+        "name": "Minecraft-Version",
+        "rules": [
+          "required",
+          "string",
+          "regex:/^(latest|[0-9]+\\.[0-9]+(\\.[0-9]+)?)$/"
+        ],
+        "default": "latest",
+        "description": "„latest“ = neueste Version, sonst z. B. 1.21.4 oder 26.3. Wird beim nächsten Start geladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BUILD_NUMBER",
+        "name": "Build",
+        "rules": [
+          "required",
+          "regex:/^(latest|[0-9]+)$/"
+        ],
+        "default": "latest",
+        "description": "„latest“ = neuester stabiler Build, sonst eine feste Build-Nummer.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MINECRAFT_EULA",
+        "name": "Minecraft-EULA akzeptiert",
+        "rules": [
+          "required",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Ohne Zustimmung zur Minecraft-EULA (aka.ms/MinecraftEULA) startet der Server nicht.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "JVM_FLAGS",
+        "name": "Zusätzliche Java-Parameter",
+        "rules": [
+          "nullable",
+          "string",
+          "max:300",
+          "regex:/^( *-[A-Za-z0-9:+=._,%/-]+)* *$/"
+        ],
+        "default": "",
+        "description": "Optional, für Fortgeschrittene: weitere Java-Parameter. Optimierte Einstellungen (Aikar-Flags) sind schon aktiv; was du hier angibst, hat Vorrang.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_JARFILE",
+        "name": "Server-Datei",
+        "rules": [
+          "required",
+          "regex:/^[A-Za-z0-9._-]+\\.jar$/"
+        ],
+        "default": "server.jar",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Paper-Variante mit vielen zusätzlichen Einstellungen für Gameplay und Leistung. Plugins wie bei Paper.",
+    "config_files": [
+      {
+        "find": {
+          "eula": "{{env.MINECRAFT_EULA}}"
+        },
+        "path": "eula.txt",
+        "parser": "properties"
+      },
+      {
+        "find": {
+          "server-ip": "",
+          "query.port": "{{server.build.default.port}}",
+          "server-port": "{{server.build.default.port}}"
+        },
+        "path": "server.properties",
+        "parser": "properties"
+      }
+    ],
+    "done_markers": [
+      ")! For help, type "
+    ],
+    "file_denylist": []
+  }
+}

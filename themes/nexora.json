@@ -1,0 +1,39 @@
+{
+  "name": "Nexora",
+  "author": "NexoraGamePanel",
+  "description": "Das Standard-Design: Violett auf Schwarz, kantig und klar.",
+  "style": {
+    "theme": "dark",
+    "preset": "nexora",
+    "colors": {
+      "bg": "#0b0a12",
+      "surface": "#13111d",
+      "surface-2": "#1b1828",
+      "line": "#2b2640",
+      "fg": "#efeaf8",
+      "muted": "#9b94b0",
+      "accent": "#a855f7",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "small",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "bordered",
+    "button_style": "solid",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "soft",
+    "app_background": "plain",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

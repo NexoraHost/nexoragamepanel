@@ -1,0 +1,112 @@
+{
+  "slug": "vintage-story",
+  "category": "Survival",
+  "description": "Anspruchsvolles Survival-Sandbox-Spiel in einer von der Natur zurückeroberten Welt mit Handwerk, Landwirtschaft und düsteren Horror-Elementen; Mods werden unterstützt. Empfohlen: mindestens 4 GB RAM.",
+  "icon": "builtin:axe:#facc15",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:59.49787+01:00",
+  "gem": {
+    "icon": "builtin:axe:#facc15",
+    "name": "Vintage Story",
+    "stop": {
+      "type": "command",
+      "value": "/stop"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:dotnet_10",
+        "label": ".NET 10"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:dotnet_8",
+        "label": ".NET 8"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:dotnet_7",
+        "label": ".NET 7"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:debian",
+      "script": "#!/bin/bash\n# Vintage Story Installation Script\n#\n# Server Files: /mnt/server\napt update\napt -y install curl jq\n\ndeclare -A API_URLS=(\n  [\"stable\"]=\"http://api.vintagestory.at/stable.json\"\n  [\"unstable\"]=\"http://api.vintagestory.at/unstable.json\"\n)\n\ndeclare -A DOWNLOAD_URLS=(\n  [\"stable\"]=\"https://cdn.vintagestory.at/gamefiles/stable/vs_server_linux-x64_${RELEASE_VERSION}.tar.gz\"\n  [\"unstable\"]=\"https://cdn.vintagestory.at/gamefiles/unstable/vs_server_linux-x64_${RELEASE_VERSION}.tar.gz\"\n  [\"pre\"]=\"https://cdn.vintagestory.at/gamefiles/pre/vs_server_linux-x64_${RELEASE_VERSION}.tar.gz\"\n)\n\nBRANCH=\"${FILES_BRANCH}\"\n\nif [ -z \"${RELEASE_VERSION}\" ] || [ \"${RELEASE_VERSION}\" == \"latest\" ] && [ \"${BRANCH}\" == \"pre\" ]; then\n  echo \"-----------------------------------------\"\n  echo \"Installation failed...\"\n  echo \"Please specify the version when using RELEASE BRANCH: pre\"\n  echo \"-----------------------------------------\"  \n  exit\nfi\n\nif [ -z \"${RELEASE_VERSION}\" ] || [ \"${RELEASE_VERSION}\" == \"latest\" ]; then\n  API_URL=\"${API_URLS[$BRANCH]}\"\n  echo \"API URL: $API_URL\"\n  DOWNLOAD_URL=$(curl -SsL \"$API_URL\" | jq -r 'if ([.[]] | .[0].linuxserver.urls.cdn) != null then [.[]] | .[0].linuxserver.urls.cdn else [.[]] | .[0].linuxserver.urls.local end')\nelse\n  DOWNLOAD_URL=\"${DOWNLOAD_URLS[$BRANCH]}\"\nfi\n\necho \"Download URL: $DOWNLOAD_URL\"\n\ncd /mnt/server/ || exit\n\n# make sure to cleanup the prior installation else this might cause issue with old asset files that do not exist in the new version\nif [ -d \"assets\" ]; then\n  echo \"Removing old installation files\"\n  rm -rf assets/\n  rm -rf Lib/\nfi\ncurl -o vs_server.tar.gz \"${DOWNLOAD_URL}\"\ntar -xzf vs_server.tar.gz\n\nif [ $? -ne 0 ]; then\n  echo \"-----------------------------------------\"\n  echo \"Installation failed...\"\n  echo \"Please make sure the specified version exists: $RELEASE_VERSION\"\n  echo \"-----------------------------------------\"\n  rm vs_server.tar.gz\n  exit\nfi\n\nrm vs_server.tar.gz\nrm server.sh\n\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "./VintagestoryServer --dataPath ./data --port={{SERVER_PORT}} --maxclients={{MAX_CLIENTS}} {{OPTIONS}}",
+    "features": [],
+    "variables": [
+      {
+        "env": "OPTIONS",
+        "name": "Zusätzliche Startoptionen",
+        "rules": [
+          "nullable",
+          "string",
+          "max:200"
+        ],
+        "default": "",
+        "description": "Weitere Startparameter für den Server. Leer lassen, wenn du nichts Besonderes brauchst.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "FILES_BRANCH",
+        "name": "Versionszweig",
+        "rules": [
+          "required",
+          "string",
+          "in:stable,unstable,pre"
+        ],
+        "default": "stable",
+        "description": "stable = stabile Version, unstable = Testversion, pre = Vorabversion (dann muss eine Version angegeben werden).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RELEASE_VERSION",
+        "name": "Version",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "latest",
+        "description": "Welche Version installiert wird, z. B. 1.20.0. „latest“ nimmt die neueste des gewählten Zweigs.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_CLIENTS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer",
+          "max:256"
+        ],
+        "default": "16",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen. Standard: 16.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SQLITE_TMPDIR",
+        "name": "SQLite-Temp-Ordner",
+        "rules": [
+          "required",
+          "string",
+          "max:40"
+        ],
+        "default": "/home/container/data/Backups",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Anspruchsvolles Survival-Sandbox-Spiel in einer von der Natur zurückeroberten Welt mit Handwerk, Landwirtschaft und düsteren Horror-Elementen; Mods werden unterstützt. Empfohlen: mindestens 4 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "Dedicated Server now running on Port "
+    ],
+    "file_denylist": []
+  }
+}

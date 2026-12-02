@@ -1,0 +1,39 @@
+{
+  "name": "Terminal",
+  "author": "NexoraGamePanel",
+  "description": "Monospace-Schrift, grüner Akzent, flache Flächen ohne Rundung.",
+  "style": {
+    "theme": "dark",
+    "preset": "terminal",
+    "colors": {
+      "bg": "#050805",
+      "surface": "#0a0f0a",
+      "surface-2": "#101810",
+      "line": "#1d2b1d",
+      "fg": "#d5f5d5",
+      "muted": "#7fa37f",
+      "accent": "#22c55e",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "none",
+    "font": "mono",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "flat",
+    "button_style": "outline",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "line",
+    "app_background": "grid",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": false,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "slug": "terraria-tmodloader",
+  "category": "Sandbox & Bauen",
+  "description": "Terraria-Server mit tModLoader, über den sich Mods aus dem Steam-Workshop und eigene Mods laden lassen. Je nach Anzahl der Mods steigt der Speicherbedarf deutlich. Empfohlen: mindestens 2 GB RAM.",
+  "icon": "builtin:wand:#a3e635",
+  "version": 1,
+  "updated_at": "2026-11-15T21:42:22.700636+01:00",
+  "gem": {
+    "icon": "builtin:wand:#a3e635",
+    "name": "Terraria: tModLoader",
+    "stop": {
+      "type": "command",
+      "value": "exit"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/yolks:dotnet_8",
+        "label": ".NET 8"
+      },
+      {
+        "image": "ghcr.io/parkervcp/yolks:dotnet_6",
+        "label": ".NET 6"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# Vanilla tModloader Installation Script\n#\n# Server Files: /mnt/server\n## install packages to get version and download links\napt update\napt install -y file \n\nif [ -z \"$GITHUB_USER\" ] && [ -z \"$GITHUB_OAUTH_TOKEN\" ] ; then\n    echo -e \"using anon api call\"\nelse\n    echo -e \"user and oauth token set\"\n    alias curl='curl -u $GITHUB_USER:$GITHUB_OAUTH_TOKEN '\nfi\n\n## get release info and download links\nLATEST_JSON=$(curl --silent \"https://api.github.com/repos/tmodloader/tmodloader/releases/latest\")\nRELEASES=$(curl --silent \"https://api.github.com/repos/tmodloader/tmodloader/releases\")\n\n\nif [ -z \"$VERSION\" ] || [ \"$VERSION\" == \"latest\" ]; then\n    echo -e \"defaulting to latest release\"\n    DOWNLOAD_LINK=$(echo $LATEST_JSON | jq .assets | jq -r .[].browser_download_url | grep -i tmodloader.zip)\nelse\n    VERSION_CHECK=$(echo $RELEASES | jq -r --arg VERSION \"$VERSION\" '. | select(.tag_name==$VERSION) | .tag_name')\n    if [ \"$VERSION\" == \"$VERSION_CHECK\" ]; then\n        if [[ \"$VERSION\" == v0* ]]; then\n            DOWNLOAD_LINK=$(echo $RELEASES | jq -r --arg VERSION \"$VERSION\" '. | select(.tag_name==$VERSION) | .assets[].browser_download_url' | grep -i linux | grep -i zip)\n        else\n            DOWNLOAD_LINK=$(echo $RELEASES | jq -r --arg VERSION \"$VERSION\" '. | select(.tag_name==$VERSION) | .assets[].browser_download_url' | grep -i tmodloader.zip)\n        fi\n    else\n        echo -e \"defaulting to latest release\"\n        DOWNLOAD_LINK=$(echo $LATEST_JSON | jq .assets | jq -r .[].browser_download_url | grep -i tmodloader.zip)\n    fi\nfi\n\n## mkdir and cd to /mnt/server/\nmkdir -p /mnt/server\n\ncd /mnt/server || exit 5\n\n## download release\necho -e \"running: curl -sSL ${DOWNLOAD_LINK} -o ${DOWNLOAD_LINK##*/}\"\ncurl -sSL ${DOWNLOAD_LINK} -o ${DOWNLOAD_LINK##*/}\n\nFILETYPE=$(file -F ',' ${DOWNLOAD_LINK##*/} | cut -d',' -f2 | cut -d' ' -f2)\nif [ \"$FILETYPE\" == \"gzip\" ]; then\n    tar xzvf ${DOWNLOAD_LINK##*/}\nelif [ \"$FILETYPE\" == \"Zip\" ]; then\n    unzip -o ${DOWNLOAD_LINK##*/}\nelse\n    echo -e \"unknown filetype. Exiting\"\n    exit 2\nfi\n\nif [[ \"$VERSION\" == v0* ]]; then\n    chmod +x tModLoaderServer.bin.x86_64\n    chmod +x tModLoaderServer\nelse\n    #tiny startup script for backward compatibility\n    echo 'dotnet tModLoader.dll -server \"$@\"' > tModLoaderServer\n    chmod +x tModLoaderServer\nfi\n\necho -e \"Cleaning up extra files.\"\nrm -rf terraria-server-*.zip rm ${DOWNLOAD_LINK##*/}\nif [[ \"$VERSION\" != v0* ]]; then\n    rm -rf DedicatedServerUtils LaunchUtils PlatformVariantLibs tModPorter RecentGitHubCommits.txt *.bat *.sh\nfi\n\n## using config for difficulty as the startup parameter does not work -> config parser\nmv /mnt/server/serverconfig.txt /mnt/server/config.txt\nsed 's/#difficulty/difficulty/' /mnt/server/config.txt > /mnt/server/serverconfig.txt\nrm /mnt/server/config.txt\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "./tModLoaderServer -ip 0.0.0.0 -port {{SERVER_PORT}} -maxplayers {{MAX_PLAYERS}} -password \"{{SERVER_PASSWORD}}\" -motd \"{{MOTD}}\" -lang {{LANGUAGE}} -world ~/saves/Worlds/{{WORLD_NAME}}.wld -worldname {{WORLD_NAME}} -autocreate {{WORLD_SIZE}} -config serverconfig.txt -savedirectory ~/ -tmlsavedirectory ~/saves -modpath ~/mods",
+    "features": [],
+    "variables": [
+      {
+        "env": "WORLD_NAME",
+        "name": "Weltname",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "world",
+        "description": "Name der Welt-Datei. Gibt es sie noch nicht, wird sie neu erstellt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,3"
+        ],
+        "default": "8",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen. Standard: 8.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "WORLD_SIZE",
+        "name": "Weltgröße",
+        "rules": [
+          "required",
+          "string",
+          "in:1,2,3"
+        ],
+        "default": "1",
+        "description": "Größe einer neuen Welt: 1 = klein, 2 = mittel, 3 = groß.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VERSION",
+        "name": "tModLoader-Version",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "latest",
+        "description": "Welche tModLoader-Version installiert wird. „latest“ nimmt die neueste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "GITHUB_USER",
+        "name": "GitHub-Benutzer",
+        "rules": [
+          "string",
+          "nullable"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "GITHUB_OAUTH_TOKEN",
+        "name": "GitHub-Token",
+        "rules": [
+          "string",
+          "nullable"
+        ],
+        "default": "",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "DIFFICULTY",
+        "name": "Schwierigkeit",
+        "rules": [
+          "required",
+          "string",
+          "in:0,1,2,3"
+        ],
+        "default": "0",
+        "description": "Schwierigkeit einer neuen Welt: 0 = Normal, 1 = Experte, 2 = Meister, 3 = Reise.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWORD",
+        "name": "Serverpasswort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:20"
+        ],
+        "default": "",
+        "description": "Passwort zum Betreten des Servers. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MOTD",
+        "name": "Willkommensnachricht",
+        "rules": [
+          "required",
+          "string",
+          "max:40"
+        ],
+        "default": "Please don’t cut the purple trees!",
+        "description": "Nachricht, die Spielern beim Betreten angezeigt wird (max. 40 Zeichen).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "LANGUAGE",
+        "name": "Serversprache",
+        "rules": [
+          "required",
+          "string",
+          "in:1,2,3,4,5"
+        ],
+        "default": "1",
+        "description": "Sprache der Servermeldungen: 1 = Englisch, 2 = Deutsch, 3 = Italienisch, 4 = Französisch, 5 = Spanisch.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Terraria-Server mit tModLoader, über den sich Mods aus dem Steam-Workshop und eigene Mods laden lassen. Je nach Anzahl der Mods steigt der Speicherbedarf deutlich. Empfohlen: mindestens 2 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "difficulty": "difficulty={{env.DIFFICULTY}}"
+        },
+        "path": "serverconfig.txt",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Type 'help' for a list of commands"
+    ],
+    "file_denylist": []
+  }
+}

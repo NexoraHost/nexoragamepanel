@@ -1,0 +1,178 @@
+{
+  "slug": "nodejs-app",
+  "category": "Bots & Anwendungen",
+  "description": "Allgemeine Vorlage für Node.js-Anwendungen wie Discord-Bots: lädt dein Projekt aus einem Git-Repository oder nutzt hochgeladene Dateien und installiert die Pakete automatisch. Empfohlen: mindestens 512 MB RAM.",
+  "icon": "builtin:bot:#818cf8",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:58.57753+01:00",
+  "gem": {
+    "icon": "builtin:bot:#818cf8",
+    "name": "Discord-Bot / Node.js",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:nodejs_26",
+        "label": "Node.js 26"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:nodejs_25",
+        "label": "Node.js 25"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:nodejs_24",
+        "label": "Node.js 24"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:nodejs_23",
+        "label": "Node.js 23"
+      },
+      {
+        "image": "ghcr.io/pelican-eggs/yolks:nodejs_22",
+        "label": "Node.js 22"
+      }
+    ],
+    "install": {
+      "image": "node:22-trixie-slim",
+      "script": "#!/bin/bash\n# NodeJS App Installation Script\n#\n# Server Files: /mnt/server\napt update\napt install -y git curl jq file unzip make gcc g++ python3 python3-dev python3-pip libtool\n\necho -e \"updating npm. please wait...\"\nnpm install npm@latest --location=global\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nif [ \"${USER_UPLOAD}\" == \"true\" ] || [ \"${USER_UPLOAD}\" == \"1\" ]; then\n    echo -e \"assuming user knows what they are doing have a good day.\"\n    exit 0\nfi\n\n## add git ending if it's not on the address\nif [[ ${REPO_ADDRESS} != *.git ]]; then\n    REPO_ADDRESS=${REPO_ADDRESS}.git\nfi\n\nif [ -z \"${USERNAME}\" ] && [ -z \"${ACCESS_TOKEN}\" ]; then\n    echo -e \"using anon api call\"\nelse\n    REPO_ADDRESS=\"https://${USERNAME}:${ACCESS_TOKEN}@$(echo -e ${REPO_ADDRESS} | cut -d/ -f3-)\"\nfi\n\n## pull git js repo\nif [ \"$(ls -A /mnt/server)\" ]; then\n    echo -e \"/mnt/server directory is not empty.\"\n    if [ -d .git ]; then\n        echo -e \".git directory exists\"\n        if [ -f .git/config ]; then\n            echo -e \"loading info from git config\"\n            ORIGIN=$(git config --get remote.origin.url)\n        else\n            echo -e \"files found with no git config\"\n            echo -e \"closing out without touching things to not break anything\"\n            exit 10\n        fi\n    fi\n\n    if [ \"${ORIGIN}\" == \"${REPO_ADDRESS}\" ]; then\n        echo \"pulling latest from github\"\n        git pull\n    fi\nelse\n    echo -e \"/mnt/server is empty.\\ncloning files into repo\"\n    if [ -z ${BRANCH} ]; then\n        echo -e \"cloning default branch\"\n        git clone ${REPO_ADDRESS} .\n    else\n        echo -e \"cloning ${BRANCH}'\"\n        git clone --single-branch --branch ${BRANCH} ${REPO_ADDRESS} .\n    fi\n\nfi\n\necho \"Installing nodejs packages\"\nif [[ ! -z ${NODE_PACKAGES} ]]; then\n    /usr/local/bin/npm install ${NODE_PACKAGES}\nfi\n\nif [ -f /mnt/server/package.json ]; then\n    /usr/local/bin/npm install --production\nfi\n\necho -e \"install complete\"\nexit 0",
+      "entrypoint": "bash"
+    },
+    "startup": "if [[ -d .git ]] && [[ {{AUTO_UPDATE}} == \"1\" ]]; then git pull; fi; if [[ ! -z ${NODE_PACKAGES} ]]; then /usr/local/bin/npm install ${NODE_PACKAGES}; fi; if [[ ! -z ${UNNODE_PACKAGES} ]]; then /usr/local/bin/npm uninstall ${UNNODE_PACKAGES}; fi; if [ -f /home/container/package.json ]; then /usr/local/bin/npm install; fi; if [[ \"${MAIN_FILE}\" == *.js ]]; then /usr/local/bin/node \"/home/container/${MAIN_FILE}\" ${NODE_ARGS}; else /usr/local/bin/tsx \"/home/container/${MAIN_FILE}\" ${NODE_ARGS}; fi",
+    "features": [],
+    "variables": [
+      {
+        "env": "MAIN_FILE",
+        "name": "Startdatei",
+        "rules": [
+          "required",
+          "string",
+          "max:16"
+        ],
+        "default": "index.js",
+        "description": "Die Datei, mit der deine Anwendung startet (.js oder .ts). Standard: index.js.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Holt beim Start die neuesten Dateien aus deinem Git-Repository.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "REPO_ADDRESS",
+        "name": "Git-Repository",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Adresse deines Repositorys, z. B. https://github.com/name/projekt. Leer lassen, wenn du Dateien selbst hochlädst.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BRANCH",
+        "name": "Branch",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Welcher Branch installiert wird. Leer lassen für den Standard-Branch.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USERNAME",
+        "name": "Git-Benutzername",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Benutzername für private Repositorys. Sonst leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ACCESS_TOKEN",
+        "name": "Git-Zugriffstoken",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Token (Personal Access Token) für private Repositorys. Sonst leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "USER_UPLOAD",
+        "name": "Eigene Dateien hochladen",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Einschalten, wenn du deine Dateien selbst hochlädst. Dann wird bei der Installation nichts heruntergeladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "NODE_PACKAGES",
+        "name": "Zusätzliche Pakete",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Weitere npm-Pakete, die beim Start installiert werden, durch Leerzeichen getrennt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "UNNODE_PACKAGES",
+        "name": "Pakete entfernen",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "npm-Pakete, die beim Start deinstalliert werden, durch Leerzeichen getrennt.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "NODE_ARGS",
+        "name": "Zusätzliche Startparameter",
+        "rules": [
+          "nullable",
+          "string",
+          "max:64"
+        ],
+        "default": "",
+        "description": "Weitere Parameter für Node.js bzw. tsx. Meist leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Allgemeine Vorlage für Node.js-Anwendungen wie Discord-Bots: lädt dein Projekt aus einem Git-Repository oder nutzt hochgeladene Dateien und installiert die Pakete automatisch. Empfohlen: mindestens 512 MB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "change this text 1",
+      "change this text 2"
+    ],
+    "file_denylist": []
+  }
+}

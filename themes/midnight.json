@@ -1,0 +1,39 @@
+{
+  "name": "Midnight",
+  "author": "NexoraGamePanel",
+  "description": "Ruhiges Dunkelblau mit weichen Schatten statt Rahmen.",
+  "style": {
+    "theme": "dark",
+    "preset": "midnight",
+    "colors": {
+      "bg": "#0a0f1c",
+      "surface": "#111829",
+      "surface-2": "#172036",
+      "line": "#222d47",
+      "fg": "#e6ebf5",
+      "muted": "#8a96b0",
+      "accent": "#6d8bff",
+      "ok": "#4ade80",
+      "warn": "#fbbf24",
+      "bad": "#f87171"
+    },
+    "radius": "medium",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "elevated",
+    "button_style": "soft",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "line",
+    "app_background": "plain",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

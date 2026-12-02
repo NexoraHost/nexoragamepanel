@@ -1,0 +1,39 @@
+{
+  "name": "Wolke",
+  "author": "NexoraGamePanel",
+  "description": "Hell und freundlich: weiße Karten mit Schatten, blauer Akzent.",
+  "style": {
+    "theme": "light",
+    "preset": "cloud",
+    "colors": {
+      "bg": "#f4f6fb",
+      "surface": "#ffffff",
+      "surface-2": "#eef1f8",
+      "line": "#e1e6f0",
+      "fg": "#141a2a",
+      "muted": "#5d6880",
+      "accent": "#3b6cf6",
+      "ok": "#059669",
+      "warn": "#d97706",
+      "bad": "#dc2626"
+    },
+    "radius": "large",
+    "font": "system",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "elevated",
+    "button_style": "soft",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "soft",
+    "app_background": "plain",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": true,
+    "custom_css": ""
+  }
+}

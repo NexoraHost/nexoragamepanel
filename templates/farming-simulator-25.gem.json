@@ -1,0 +1,209 @@
+{
+  "format": "nexoforge/v1",
+  "name": "Landwirtschafts-Simulator 25",
+  "author": "NexoraGamePanel",
+  "icon": "builtin:trees:#65a30d",
+  "description": "Dedicated Server für den Landwirtschafts-Simulator 25 (Farming Simulator 25) unter Wine – EXPERIMENTELL. Der Kunde trägt seinen Download-Link und seine Seriennummer aus dem GIANTS-Konto ein; danach wird alles automatisch geladen, installiert und aktiviert. Braucht eine eigene Spiellizenz nur für den Server. Empfohlen: mind. 8 GB RAM, 4 CPU-Kerne, 150 GB Speicher (Download + Entpacken + Spiel). Beim Anlegen 1 Zusatzport für das Webinterface vergeben und unter „Webinterface-Port“ eintragen. Netzwerkmodus „bridge“ nötig (für den Reiter Bildschirm).",
+  "images": [
+    {
+      "image": "ghcr.io/parkervcp/yolks:wine_latest",
+      "label": "Wine (stabil)"
+    },
+    {
+      "image": "ghcr.io/parkervcp/yolks:wine_staging",
+      "label": "Wine (Staging)"
+    }
+  ],
+  "startup": "bash /home/container/.nexo/ls25.sh",
+  "stop": {
+    "type": "signal",
+    "value": "SIGTERM"
+  },
+  "done_markers": [
+    "Spiel wird gestartet – Server läuft",
+    "Spiel läuft bereits",
+    "Webinterface erreichbar über Port"
+  ],
+  "install": {
+    "image": "ghcr.io/parkervcp/yolks:wine_latest",
+    "entrypoint": "/bin/bash",
+    "script": "#!/bin/bash\n# Landwirtschafts-Simulator 25 – Installation (NexoraGamePanel, experimentell).\n# Lädt das Spiel mit dem Download-Link des Kunden, entpackt es und richtet die Werkzeuge ein.\n# Die eigentliche Windows-Installation + Lizenzaktivierung läuft beim ersten Start unter Wine\n# (dort ist der Reiter „Bildschirm“ verfügbar, falls etwas von Hand bestätigt werden muss).\nset -uo pipefail\nS=/mnt/server\nT=$S/.nexo\nD=$S/ls25-download\nfail() { echo; echo \"FEHLER: $*\"; exit 1; }\n\n[ -n \"${LS25_DOWNLOAD:-}\" ] || fail \"Download-Link fehlt – bitte im Server eintragen.\"\n[ -n \"${LS25_SERIAL:-}\" ] || fail \"Seriennummer fehlt – bitte im Server eintragen.\"\n\necho \"== Werkzeuge installieren (7-Zip, VNC, xdotool)\"\nexport DEBIAN_FRONTEND=noninteractive\napt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends 7zip x11vnc xdotool curl ca-certificates >/dev/null \\\n  || fail \"Pakete konnten nicht installiert werden\"\nrm -rf \"$T/bin\" \"$T/lib\"\nmkdir -p \"$T/bin\" \"$T/lib\" \"$D\"\n# x11vnc und xdotool samt Bibliotheken in den Serverordner kopieren (das Laufzeit-Image hat sie nicht).\nfor b in x11vnc xdotool; do\n  p=$(command -v \"$b\") || fail \"$b fehlt\"\n  cp -f \"$p\" \"$T/bin/\"\n  ldd \"$p\" | awk '/=> \\//{print $3}' | while read -r l; do\n    case \"$(basename \"$l\")\" in libc.so* | libm.so* | libpthread.so* | libdl.so* | librt.so* | ld-linux*) continue ;; esac\n    cp -fL \"$l\" \"$T/lib/\"\n  done\ndone\n\nif [ \"$(printf '%s' \"$LS25_DOWNLOAD\" | tr '[:upper:]' '[:lower:]')\" = \"upload\" ]; then\n  echo \"== Hochgeladene Spieldatei verwenden (Ordner ls25-download)\"\n  ls \"$D\"/* >/dev/null 2>&1 || fail \"Keine Datei in ls25-download – bitte ZIP/IMG per SFTP hochladen und neu installieren.\"\nelse\n  case \"$LS25_DOWNLOAD\" in https://*) ;; *) fail \"Der Download-Link muss mit https:// beginnen.\" ;; esac\n  echo \"== Spiel herunterladen (rund 40 GB – das dauert)\"\n  rm -f \"$D\"/*\n  f=\"$D/ls25-game\"\n  curl -fL --retry 3 --retry-delay 10 --progress-bar -o \"$f\" \"$LS25_DOWNLOAD\" 2>&1 | tr '\\r' '\\n' | awk 'NR % 200 == 0' \\\n    || true\n  [ -s \"$f\" ] || fail \"Download fehlgeschlagen – ist der Link noch gültig? (Links aus dem GIANTS-Konto laufen nach einiger Zeit ab.)\"\n  size=$(stat -c %s \"$f\")\n  [ \"$size\" -gt 1000000000 ] || fail \"Der Link liefert keine Spieldatei ($((size / 1024)) KB – vermutlich eine Anmeldeseite). Direkten Download-Link verwenden oder „upload“ eintragen und die Datei hochladen.\"\nfi\n\necho \"== Entpacken\"\nrm -rf \"$S/ls25-setup\"\nmkdir -p \"$S/ls25-setup\"\nfor a in \"$D\"/*; do\n  [ -f \"$a\" ] || continue\n  7z x \"$a\" -o\"$S/ls25-setup\" -y -bso0 -bsp0 || fail \"Entpacken fehlgeschlagen ($(basename \"$a\"))\"\ndone\n# ZIP enthält evtl. noch ein Abbild (IMG/ISO) – das auch entpacken.\nfor _ in 1 2; do\n  find \"$S/ls25-setup\" -maxdepth 4 -type f \\( -iname setup.exe -o -iname FarmingSimulator2025.exe \\) | grep -q . && break\n  img=$(find \"$S/ls25-setup\" -maxdepth 4 -type f \\( -iname '*.img' -o -iname '*.iso' -o -iname '*.zip' -o -iname '*.7z' \\) | head -n1)\n  [ -n \"$img\" ] || break\n  7z x \"$img\" -o\"$S/ls25-setup\" -y -bso0 -bsp0 || fail \"Entpacken fehlgeschlagen ($(basename \"$img\"))\"\n  rm -f \"$img\"\ndone\nfind \"$S/ls25-setup\" -maxdepth 4 -type f \\( -iname setup.exe -o -iname FarmingSimulator2025.exe \\) | grep -q . \\\n  || fail \"Im Download wurde kein Setup gefunden – ist es der Landwirtschafts-Simulator 25 (Download aus dem GIANTS-Shop)?\"\nrm -f \"$D\"/*\necho \"Spieldateien entpackt.\"\n\necho \"== Startskript schreiben\"\ncat >\"$T/ls25.sh\" <<'NEXO_LS25_EOF'\n#!/bin/bash\n# Landwirtschafts-Simulator 25 – Dedicated Server unter Wine (NexoraGamePanel, experimentell).\n# Wird bei jeder (Neu-)Installation neu geschrieben – eigene Änderungen gehen dann verloren.\nH=/home/container\nT=$H/.nexo\nexport WINEPREFIX=$H/.wine WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES=\"mscoree,mshtml=\" USER=container DISPLAY=\"${DISPLAY:-:0}\"\nDOCS=\"$WINEPREFIX/drive_c/users/container/Documents/My Games/FarmingSimulator2025\"\nWEB_INTERNAL=7999\n\nlog() { echo \"[LS25] $*\"; }\nxdo() { LD_LIBRARY_PATH=\"$T/lib\" \"$T/bin/xdotool\" \"$@\"; }\nwsrv() { if command -v wineserver >/dev/null; then wineserver \"$@\"; else /opt/wine-stable/bin/wineserver \"$@\"; fi; }\nfind_exe() { find \"$WINEPREFIX/drive_c\" -maxdepth 6 -type f -iname \"$1\" 2>/dev/null | head -n1; }\nhave_license() { ls \"$DOCS\"/*.dat >/dev/null 2>&1; }\nstop_all() {\n  log \"Server wird beendet …\"\n  [ -n \"${FWD_PID:-}\" ] && kill \"$FWD_PID\" 2>/dev/null\n  wsrv -k 2>/dev/null\n  exit 0\n}\n# Fehler: Server läuft weiter, damit der Reiter „Bildschirm“ benutzbar bleibt.\nhold() {\n  log \"$*\"\n  log \"Der Server bleibt an, damit du im Reiter „Bildschirm“ nachsehen kannst. Danach neu starten.\"\n  sleep infinity &\n  wait $!\n}\ntrap stop_all TERM INT\n\n# Seriennummer in jedes Fenster tippen, das danach fragt (einmal je Fenster), solange $1 läuft.\nkey_helper() {\n  local seen=\" \" w name\n  while kill -0 \"$1\" 2>/dev/null; do\n    for w in $(xdo search --onlyvisible --name '[Ss]erial|[Pp]roduct|[Kk]ey|[Ss]chl.ssel|[Ss]eriennummer|[Aa]ktivier|[Aa]ctivat' 2>/dev/null); do\n      case \"$seen\" in *\" $w \"*) continue ;; esac\n      seen=\"$seen$w \"\n      name=$(xdo getwindowname \"$w\" 2>/dev/null)\n      log \"Fenster „$name“ gefunden – Seriennummer wird eingetragen\"\n      sleep 3\n      xdo windowfocus --sync \"$w\" 2>/dev/null\n      xdo type --delay 80 \"$LS25_SERIAL\"\n      sleep 1\n      xdo key Return\n    done\n    sleep 3\n  done\n}\n\nif [ -z \"${LS25_SERIAL:-}\" ]; then\n  log \"FEHLER: Seriennummer fehlt – bitte im Server eintragen.\"\n  exit 1\nfi\nif [ -z \"${WEB_PORT:-}\" ] || [ \"$WEB_PORT\" = \"${SERVER_PORT:-}\" ]; then\n  log \"FEHLER: „Webinterface-Port“ muss ein eigener Zusatzport des Servers sein (Reiter Netzwerk).\"\n  exit 1\nfi\n\n# Bildschirm (Xvfb startet das Image) + VNC für den Reiter „Bildschirm“ im Panel.\nfor _ in $(seq 1 30); do xdo getdisplaygeometry >/dev/null 2>&1 && break; sleep 1; done\nif [ -n \"${NEXO_DESKTOP_PORT:-}\" ]; then\n  if LD_LIBRARY_PATH=\"$T/lib\" \"$T/bin/x11vnc\" -display \"$DISPLAY\" -rfbport \"$NEXO_DESKTOP_PORT\" -passwd \"$NEXO_DESKTOP_PASSWORD\" \\\n    -forever -shared -noxdamage -bg -o \"$T/x11vnc.log\" >/dev/null 2>&1; then\n    log \"Bildschirm bereit (Reiter „Bildschirm“ im Panel)\"\n  else\n    log \"Bildschirm (VNC) konnte nicht starten – siehe .nexo/x11vnc.log\"\n  fi\nfi\nif [ ! -f \"$WINEPREFIX/system.reg\" ]; then\n  log \"Wine wird eingerichtet (einmalig) …\"\n  wine wineboot -i >/dev/null 2>&1\n  wsrv -w\nfi\n\n# 1) Spiel installieren (einmalig, aus den bei der Installation entpackten Dateien).\nGAME_EXE=$(find_exe dedicatedServer.exe)\nif [ -z \"$GAME_EXE\" ]; then\n  SETUP=$(find \"$H/ls25-setup\" -maxdepth 4 -type f \\( -iname setup.exe -o -iname FarmingSimulator2025.exe \\) 2>/dev/null | head -n1)\n  [ -n \"$SETUP\" ] || { log \"FEHLER: Setup nicht gefunden – bitte „Neu installieren“.\"; exit 1; }\n  log \"Spiel wird installiert (einmalig, 10–40 Minuten) …\"\n  log \"Hängt es lange an einer Stelle? Im Reiter „Bildschirm“ nachsehen und Fragen des Installers dort beantworten.\"\n  (cd \"$(dirname \"$SETUP\")\" && wine \"$SETUP\" /SILENT /NOCANCEL /NOICONS /SUPPRESSMSGBOXES) &\n  SP=$!\n  key_helper $SP &\n  wait $SP\n  timeout 3600 \"$(command -v wineserver || echo /opt/wine-stable/bin/wineserver)\" -w\n  GAME_EXE=$(find_exe dedicatedServer.exe)\n  [ -n \"$GAME_EXE\" ] || hold \"FEHLER: Installation nicht abgeschlossen (dedicatedServer.exe fehlt).\"\n  log \"Spiel installiert\"\n  rm -rf \"$H/ls25-setup\"\nfi\nGAME_DIR=$(dirname \"$GAME_EXE\")\n\n# 2) Lizenz aktivieren (einmalig): das Spiel fragt beim ersten Start nach der Seriennummer.\nif ! have_license; then\n  GE=$(find_exe FarmingSimulator2025.exe)\n  [ -n \"$GE\" ] || hold \"FEHLER: FarmingSimulator2025.exe nicht gefunden.\"\n  log \"Lizenz wird aktiviert (einmalig) …\"\n  (cd \"$(dirname \"$GE\")\" && wine \"$GE\") &\n  GP=$!\n  key_helper $GP &\n  for _ in $(seq 1 180); do have_license && break; sleep 5; done\n  sleep 10\n  wsrv -k 2>/dev/null\n  sleep 2\n  have_license || hold \"FEHLER: Lizenz nicht aktiviert. Seriennummer prüfen (Startparameter) oder im Reiter „Bildschirm“ selbst eingeben.\"\n  log \"Lizenz aktiviert\"\nfi\n\n# 3) Einstellungen schreiben (vor jedem Start, Werte aus den Startparametern).\nesc() { printf '%s' \"$1\" | sed -e 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g' -e 's/[\\\\|&]/\\\\&/g'; }\nset_xml() { [ -f \"$1\" ] && sed -i \"s|<$2>[^<]*</$2>|<$2>$(esc \"$3\")</$2>|; s|<$2/>|<$2>$(esc \"$3\")</$2>|\" \"$1\"; }\nDS=\"$GAME_DIR/dedicatedServer.xml\"\nif [ -f \"$DS\" ]; then\n  sed -i -E \"s|<webserver port=\\\"[0-9]+\\\"|<webserver port=\\\"$WEB_INTERNAL\\\"|; s|(<tls port=\\\"[0-9]+\\\" active=\\\")true|\\1false|\" \"$DS\"\n  set_xml \"$DS\" username \"${WEB_USER:-admin}\"\n  set_xml \"$DS\" passphrase \"$WEB_PASSWORD\"\nelse\n  log \"Hinweis: dedicatedServer.xml nicht gefunden – Webinterface nutzt die Standardwerte.\"\nfi\nCFG=\"$DOCS/dedicated_server/dedicatedServerConfig.xml\"\nmkdir -p \"$DOCS/dedicated_server\"\nif [ ! -f \"$CFG\" ]; then\n  cat >\"$CFG\" <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\" ?>\n<gameserver>\n    <settings>\n        <game_name></game_name>\n        <admin_password></admin_password>\n        <game_password></game_password>\n        <savegame_index>1</savegame_index>\n        <max_player>12</max_player>\n        <port>10823</port>\n        <language>en</language>\n        <auto_save_interval>180.000000</auto_save_interval>\n        <stats_interval>360.000000</stats_interval>\n        <crossplay_allowed>true</crossplay_allowed>\n        <pause_game_if_empty>2</pause_game_if_empty>\n        <mapID>MapUS</mapID>\n        <difficulty>1</difficulty>\n        <mapFilename>default</mapFilename>\n    </settings>\n</gameserver>\nXML\nfi\nset_xml \"$CFG\" game_name \"${SERVER_NAME:-LS25 Server}\"\nset_xml \"$CFG\" admin_password \"$ADMIN_PASSWORD\"\nset_xml \"$CFG\" game_password \"${GAME_PASSWORD:-}\"\nset_xml \"$CFG\" max_player \"${MAX_PLAYERS:-12}\"\nset_xml \"$CFG\" port \"$SERVER_PORT\"\nset_xml \"$CFG\" language \"${LANGUAGE:-de}\"\nset_xml \"$CFG\" mapID \"${MAP:-MapUS}\"\nset_xml \"$CFG\" crossplay_allowed \"$([ \"${CROSSPLAY:-1}\" = \"1\" ] && echo true || echo false)\"\n\n# 4) Starten: Dedicated-Server-Programm + Webinterface nach außen + (optional) Spiel automatisch starten.\nlog \"Server startet (Spielport $SERVER_PORT, Webinterface-Port $WEB_PORT) …\"\n(cd \"$GAME_DIR\" && wine \"$GAME_EXE\") &\nDSP=$!\npython3 \"$T/ls25_helper.py\" fwd \"$WEB_PORT\" \"$WEB_INTERNAL\" &\nFWD_PID=$!\nif [ \"${AUTOSTART:-1}\" = \"1\" ]; then\n  python3 \"$T/ls25_helper.py\" autostart \"$WEB_INTERNAL\" \"${WEB_USER:-admin}\" \"$WEB_PASSWORD\" &\nfi\nwait $DSP\nwsrv -w\nlog \"Dedicated-Server-Programm beendet\"\nstop_all\nNEXO_LS25_EOF\ncat >\"$T/ls25_helper.py\" <<'NEXO_LS25_EOF'\n\"\"\"LS25-Helfer (NexoraGamePanel): Webinterface nach außen weiterreichen und Spiel automatisch starten.\n\n  fwd <port> <intern>              – lauscht auf 0.0.0.0:<port>, leitet zum Webinterface (<intern>) weiter\n  autostart <intern> <user> <pw>   – meldet sich am Webinterface an und drückt „Start“\n\"\"\"\nimport http.cookiejar\nimport re\nimport socket\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport urllib.request\n\n\ndef log(msg):\n    print(f\"[LS25] {msg}\", flush=True)\n\n\ndef own_ips():\n    ips = [\"127.0.0.1\"]\n    try:\n        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n        s.connect((\"192.0.2.1\", 80))  # nichts wird gesendet, nur die eigene Adresse ermittelt\n        ips.append(s.getsockname()[0])\n        s.close()\n    except OSError:\n        pass\n    return ips\n\n\ndef find_target(port, timeout=900):\n    \"\"\"Adresse, auf der das Webinterface lauscht (je nach Version 127.0.0.1 oder die Container-IP).\"\"\"\n    end = time.time() + timeout\n    while time.time() < end:\n        for ip in own_ips():\n            try:\n                socket.create_connection((ip, port), 1).close()\n                return ip\n            except OSError:\n                pass\n        time.sleep(3)\n    return None\n\n\ndef pipe(a, b):\n    try:\n        while True:\n            data = a.recv(65536)\n            if not data:\n                break\n            b.sendall(data)\n    except OSError:\n        pass\n    finally:\n        for s in (a, b):\n            try:\n                s.shutdown(socket.SHUT_RDWR)\n            except OSError:\n                pass\n\n\ndef fwd(listen_port, port):\n    ip = find_target(port)\n    if not ip:\n        log(\"Webinterface antwortet nicht – Weiterleitung nicht gestartet\")\n        return\n    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n    srv.bind((\"0.0.0.0\", listen_port))\n    srv.listen(64)\n    log(f\"Webinterface erreichbar über Port {listen_port}\")\n    while True:\n        client, _ = srv.accept()\n        try:\n            upstream = socket.create_connection((ip, port), 5)\n        except OSError:\n            client.close()\n            continue\n        threading.Thread(target=pipe, args=(client, upstream), daemon=True).start()\n        threading.Thread(target=pipe, args=(upstream, client), daemon=True).start()\n\n\nFIELDS = [\"game_name\", \"admin_password\", \"game_password\", \"savegame\", \"server_port\", \"max_player\",\n          \"mp_language\", \"auto_save_interval\", \"stats_interval\", \"pause_game_if_empty\"]\n\n\ndef autostart(port, user, password):\n    ip = find_target(port)\n    if not ip:\n        log(\"Automatischer Start: Webinterface antwortet nicht\")\n        return\n    url = f\"http://{ip}:{port}/index.html?lang=en\"\n    for attempt in range(20):\n        try:\n            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))\n            post = lambda data: opener.open(url, urllib.parse.urlencode(data).encode(), timeout=30).read().decode(\"utf-8\", \"replace\")\n            post({\"username\": user, \"password\": password, \"login\": \"Login\"})\n            html = opener.open(url, timeout=30).read().decode(\"utf-8\", \"replace\")\n            if 'name=\"stop_server\"' in html:\n                log(\"Spiel läuft bereits\")\n                return\n            form = dict(re.findall(r'<input type=\"[^\"]*\" name=\"([^\"]*)\" value=\"([^\"]*)\"', html))\n            form.update(re.findall(r'<select name\\s*=\\s*\"([^\"]*)\".*?<option value=\"([^\"]*)\" selected=\"selected\"', html, re.S))\n            missing = [f for f in FIELDS if f not in form]\n            if missing:\n                raise RuntimeError(f\"Startformular unvollständig ({', '.join(missing)}) – Anmeldung fehlgeschlagen?\")\n            data = {k: form[k] for k in FIELDS}\n            data[\"crossplay_allowed\"] = \"on\" if re.search(r'name=\"crossplay_allowed\"[^>]*checked', html) else \"off\"\n            data[\"start_server\"] = \"Start\"\n            post(data)\n            log(\"Spiel wird gestartet – Server läuft\")\n            return\n        except Exception as e:  # noqa: BLE001 – Webinterface startet evtl. noch\n            log(f\"Automatischer Start: Versuch {attempt + 1} fehlgeschlagen ({e})\")\n            time.sleep(30)\n    log(\"Automatischer Start aufgegeben – bitte im Webinterface auf „Start“ klicken\")\n\n\nif __name__ == \"__main__\":\n    if sys.argv[1] == \"fwd\":\n        fwd(int(sys.argv[2]), int(sys.argv[3]))\n    elif sys.argv[1] == \"autostart\":\n        autostart(int(sys.argv[2]), sys.argv[3], sys.argv[4])\nNEXO_LS25_EOF\nchmod +x \"$T/ls25.sh\"\necho\necho \"Installation abgeschlossen. Beim ersten Start wird das Spiel eingerichtet und die Lizenz aktiviert (einmalig, bis zu 40 Minuten).\"\n"
+  },
+  "features": [
+    "desktop"
+  ],
+  "variables": [
+    {
+      "env": "LS25_DOWNLOAD",
+      "name": "Download-Link des Spiels",
+      "default": "",
+      "description": "Direkter Download-Link zur ZIP- oder IMG-Datei des Spiels aus deinem GIANTS-Konto (Downloads). Alternativ „upload“ eintragen und die Datei vorher per SFTP in den Ordner ls25-download hochladen.",
+      "rules": [
+        "string",
+        "max:2000"
+      ],
+      "user_viewable": true,
+      "user_editable": true,
+      "license": true,
+      "license_install": true,
+      "license_url": "https://eshop.giants-software.com/downloads.php"
+    },
+    {
+      "env": "LS25_SERIAL",
+      "name": "Seriennummer (Produktschlüssel)",
+      "default": "",
+      "description": "Seriennummer des Landwirtschafts-Simulator 25 für diesen Server (eine eigene Lizenz, nicht die, mit der du spielst).",
+      "rules": [
+        "string",
+        "max:64"
+      ],
+      "user_viewable": true,
+      "user_editable": true,
+      "license": true,
+      "license_install": true,
+      "license_url": "https://eshop.giants-software.com/downloads.php"
+    },
+    {
+      "env": "SERVER_NAME",
+      "name": "Servername",
+      "default": "LS25 Server",
+      "description": "Name in der Serverliste des Spiels.",
+      "rules": [
+        "required",
+        "string",
+        "max:60"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "GAME_PASSWORD",
+      "name": "Spielpasswort",
+      "default": "",
+      "description": "Passwort zum Beitreten. Leer = ohne Passwort.",
+      "rules": [
+        "nullable",
+        "string",
+        "max:30"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "ADMIN_PASSWORD",
+      "name": "Admin-Passwort (im Spiel)",
+      "default": "",
+      "description": "Passwort für Admin-Rechte im Spiel.",
+      "rules": [
+        "required",
+        "string",
+        "max:30"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "WEB_PORT",
+      "name": "Webinterface-Port",
+      "default": "",
+      "description": "Zusatzport des Servers für das Webinterface (Reiter Netzwerk). Aufruf: http://Server-IP:Port",
+      "rules": [
+        "required",
+        "integer",
+        "min:1",
+        "max:65535"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "WEB_USER",
+      "name": "Webinterface-Benutzer",
+      "default": "admin",
+      "description": "Benutzername für das Webinterface.",
+      "rules": [
+        "required",
+        "alpha_dash",
+        "max:30"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "WEB_PASSWORD",
+      "name": "Webinterface-Passwort",
+      "default": "",
+      "description": "Passwort für das Webinterface.",
+      "rules": [
+        "required",
+        "string",
+        "max:30"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "MAX_PLAYERS",
+      "name": "Maximale Spieleranzahl",
+      "default": "12",
+      "description": "Höchstens 16.",
+      "rules": [
+        "required",
+        "integer",
+        "min:1",
+        "max:16"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "MAP",
+      "name": "Karte",
+      "default": "MapUS",
+      "description": "MapUS = Riverbend Springs, MapEU = Zielonka, MapAS = Hutan Pantai. Wirkt bei einem neuen Spielstand.",
+      "rules": [
+        "required",
+        "in:MapUS,MapEU,MapAS"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "LANGUAGE",
+      "name": "Sprache",
+      "default": "de",
+      "description": "Sprache des Servers (z. B. de, en).",
+      "rules": [
+        "required",
+        "alpha_num",
+        "max:5"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "CROSSPLAY",
+      "name": "Crossplay (Konsolen)",
+      "default": "1",
+      "description": "1 = Spieler von Konsolen erlaubt, 0 = nur PC.",
+      "rules": [
+        "required",
+        "boolean"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    },
+    {
+      "env": "AUTOSTART",
+      "name": "Spiel automatisch starten",
+      "default": "1",
+      "description": "1 = das Spiel startet von selbst, 0 = im Webinterface auf „Start“ klicken.",
+      "rules": [
+        "required",
+        "boolean"
+      ],
+      "user_viewable": true,
+      "user_editable": true
+    }
+  ]
+}

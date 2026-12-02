@@ -1,0 +1,225 @@
+{
+  "slug": "arma-reforger",
+  "category": "Shooter",
+  "description": "Militär-Simulation im Kalten Krieg auf einer großen offenen Insel, mit Workshop-Mods und Game-Master-Modus; Server und Mods aktualisieren sich beim Start. Empfohlen: mindestens 6 GB RAM.",
+  "icon": "builtin:crosshair:#4ade80",
+  "version": 1,
+  "updated_at": "2026-11-15T21:42:22.700636+01:00",
+  "gem": {
+    "icon": "builtin:crosshair:#4ade80",
+    "name": "Arma Reforger",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/steamcmd:debian",
+        "label": "SteamCMD (Debian)"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n\n## File: Pelican Arma Reforger Egg - egg-arma-reforger.json\n## Author: David Wolfe (Red-Thirten)\n## Date: 2024/11/28\n## License: MIT License\n## Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n## Download and install SteamCMD\nexport HOME=/mnt/server\ncd /tmp\nmkdir -p $HOME/steamcmd $HOME/steamapps\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C $HOME/steamcmd\ncd $HOME/steamcmd\n\n# Workaround for experimental\nif [[ \"${SRCDS_APPID}\" == \"1890870\" ]]; then\n    WINDOWS_INSTALL=\"1\"\nfi\n\n# SteamCMD fails otherwise for some reason, even running as root.\nchown -R root:root /mnt\n\n# Install/Verify game server using SteamCMD\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir $HOME +login anonymous $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} +app_update 1007 $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n# Set up 32 and 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk{32,64}\ncp -v linux32/steamclient.so /mnt/server/.steam/sdk32/steamclient.so\ncp -v linux64/steamclient.so /mnt/server/.steam/sdk64/steamclient.so\n\n## Arma Reforger setup\n# Check for successful installation\nif [[ ! -f \"$HOME/ArmaReforgerServer\" && ! -f \"$HOME/ArmaReforgerServer.exe\" ]]; then\n    echo -e \"\\n\\nSteamCMD failed to install the Arma Reforger Dedicated Server!\"\n    echo -e \"\\tTry reinstalling the server again.\\n\"\n    exit 1\nfi\n\nmkdir -p $HOME/profile $HOME/tmp\n\necho -e 'Creating default \"config.json\" configuration file...'\ncat > $HOME/config.json << EOF\n{\n\t\"bindAddress\": \"0.0.0.0\",\n\t\"bindPort\": ${SERVER_PORT},\n\t\"publicAddress\": \"${SERVER_IP}\",\n\t\"publicPort\": ${SERVER_PORT},\n\t\"game\": {\n\t\t\"name\": \"${SERVER_NAME}\",\n\t\t\"password\": \"${SERVER_PASS}\",\n\t\t\"passwordAdmin\": \"${ADMIN_PASS}\",\n\t\t\"admins\" : [],\n\t\t\"scenarioId\": \"${SCENARIO_ID}\",\n\t\t\"maxPlayers\": ${MAX_PLAYERS},\n\t\t\"visible\": ${VISIBLE},\n\t\t\"gameProperties\": {\n\t\t\t\"serverMaxViewDistance\": 1600,\n\t\t\t\"serverMinGrassDistance\": 50,\n\t\t\t\"networkViewDistance\": 1500,\n\t\t\t\"disableThirdPerson\": ${DISABLE_THIRD},\n\t\t\t\"fastValidation\": true,\n\t\t\t\"battlEye\": ${BATTLEYE},\n\t\t\t\"VONDisableUI\": false,\n\t\t\t\"VONDisableDirectSpeechUI\": false\n\t\t},\n\t\t\"mods\": []\n\t}\n}\nEOF\n\necho -e \"\\nArma Reforger Dedicated Server successfully installed!\\n\"",
+      "entrypoint": "/bin/bash"
+    },
+    "startup": "sed -i 's/\"true\"/true/g; s/\"false\"/false/g' config.json; ./ArmaReforgerServer -gproj ./addons/data/ArmaReforger.gproj -config ./config.json -profile ./profile -backendlog -nothrow -listScenarios -logStats $(({{LOG_INTERVAL}}*1000)) -maxFPS {{MAX_FPS}} -addonTempDir ./tmp",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "ADMIN_PASS",
+        "name": "Admin-Passwort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:32"
+        ],
+        "default": "",
+        "description": "Passwort, mit dem du dich im Spiel als Admin anmeldest.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Prüft beim Start auf Updates für Server und Mods und installiert sie.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DISABLE_THIRD",
+        "name": "Third-Person deaktivieren",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Wenn aktiv, spielen alle nur in der Ego-Perspektive.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BATTLEYE",
+        "name": "BattlEye",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Anti-Cheat BattlEye einschalten. Alle Spieler müssen es dann ebenfalls nutzen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer",
+          "between:1,256"
+        ],
+        "default": "32",
+        "description": "Wie viele Spieler gleichzeitig verbunden sein dürfen. Standard: 32.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SCENARIO_ID",
+        "name": "Szenario-ID",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
+        "description": "Welches Szenario gespielt wird. Alle gültigen IDs stehen beim Serverstart in der Konsole.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:255"
+        ],
+        "default": "Arma Reforger Server",
+        "description": "Name deines Servers in der Serverliste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASS",
+        "name": "Server-Passwort",
+        "rules": [
+          "nullable",
+          "string",
+          "max:32"
+        ],
+        "default": "",
+        "description": "Spieler müssen dieses Passwort eingeben, um beizutreten. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VISIBLE",
+        "name": "In Serverliste sichtbar",
+        "rules": [
+          "required",
+          "string",
+          "in:true,false"
+        ],
+        "default": "true",
+        "description": "Ob dein Server in der öffentlichen Serverliste erscheint.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "1874900",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "LOG_INTERVAL",
+        "name": "FPS-Protokoll (Sekunden)",
+        "rules": [
+          "required",
+          "integer",
+          "min:0"
+        ],
+        "default": "0",
+        "description": "Wie oft FPS und Leistungswerte in die Konsole geschrieben werden. 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_FPS",
+        "name": "Maximale FPS",
+        "rules": [
+          "nullable",
+          "integer",
+          "gt:0"
+        ],
+        "default": "120",
+        "description": "Begrenzt die Server-FPS und spart so Leistung. Standard: 120.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "VALIDATE",
+        "name": "Serverdateien prüfen",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "„true“ prüft beim Update alle Serverdateien und repariert sie, leer = aus. Verlängert den Start deutlich, nur bei Problemen nutzen.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Militär-Simulation im Kalten Krieg auf einer großen offenen Insel, mit Workshop-Mods und Game-Master-Modus; Server und Mods aktualisieren sich beim Start. Empfohlen: mindestens 6 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "bindPort": "{{server.build.default.port}}",
+          "game.name": "{{server.build.env.SERVER_NAME}}",
+          "publicPort": "{{server.build.default.port}}",
+          "bindAddress": "0.0.0.0",
+          "game.visible": "{{server.build.env.VISIBLE}}",
+          "game.password": "{{server.build.env.SERVER_PASS}}",
+          "publicAddress": "{{server.build.default.ip}}",
+          "game.maxPlayers": "{{server.build.env.MAX_PLAYERS}}",
+          "game.scenarioId": "{{server.build.env.SCENARIO_ID}}",
+          "game.passwordAdmin": "{{server.build.env.ADMIN_PASS}}",
+          "game.gameProperties.battlEye": "{{server.build.env.BATTLEYE}}",
+          "game.gameProperties.fastValidation": true,
+          "game.gameProperties.disableThirdPerson": "{{server.build.env.DISABLE_THIRD}}"
+        },
+        "path": "config.json",
+        "parser": "json"
+      }
+    ],
+    "done_markers": [
+      "Starting RPL server"
+    ],
+    "file_denylist": []
+  }
+}

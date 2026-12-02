@@ -1,0 +1,117 @@
+{
+  "slug": "scum",
+  "category": "Survival",
+  "description": "Gefängnisinsel-Survival für bis zu 64 Spieler (Windows-Server, läuft über Wine). Aktualisiert sich beim Start über Steam. Einstellungen in SCUM/Saved/Config/WindowsServer/ServerSettings.ini. Empfohlen: mindestens 12 GB RAM.",
+  "icon": "builtin:skull:#a3e635",
+  "version": 1,
+  "updated_at": "2026-11-19T23:03:05.08423+01:00",
+  "gem": {
+    "icon": "builtin:skull:#a3e635",
+    "name": "SCUM",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/yolks:wine_latest",
+        "label": "Wine"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n# Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n##\n#\n# Variables\n# STEAM_USER, STEAM_PASS, STEAM_AUTH - Steam user setup. If a user has 2fa enabled it will most likely fail due to timeout. Leave blank for anon install.\n# WINDOWS_INSTALL - if it's a windows server you want to install set to 1\n# SRCDS_APPID - steam app id found here - https://developer.valvesoftware.com/wiki/Dedicated_Servers_List\n# SRCDS_BETAID - beta branch of a steam app. Leave blank to install normal branch\n# SRCDS_BETAPASS - password for a beta branch should one be required during private or closed testing phases.. Leave blank for no password.\n# INSTALL_FLAGS - Any additional SteamCMD  flags to pass during install.. Keep in mind that steamcmd auto update process in the docker image might overwrite or ignore these when it performs update on server boot.\n# AUTO_UPDATE - Adding this variable to the egg allows disabling or enabling automated updates on boot. Boolean value. 0 to disable and 1 to enable.\n#\n ##\n\n# Install packages. Default packages below are not required if using our existing install image thus speeding up the install process.\n#apt -y update\n#apt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates\n\n## just in case someone removed the defaults.\nif [[ \"${STEAM_USER}\" == \"\" ]] || [[ \"${STEAM_PASS}\" == \"\" ]]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) ${INSTALL_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so\n\n## add below your custom commands if needed\nmkdir -p /mnt/server/SCUM/Saved/Config/WindowsServer\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"\n",
+      "entrypoint": "bash"
+    },
+    "startup": "xvfb-run --auto-servernum --server-args='-screen 0 640x480x24:32' wine ./SCUM/Binaries/Win64/SCUMServer.exe -log -port={{SERVER_PORT}} -MaxPlayers={{MAX_PLAYERS}} > /dev/null 2>&1 & SC_PID=$!; while [ ! -f ./SCUM/Saved/Logs/SCUM.log ]; do kill -0 $SC_PID 2>/dev/null || exit 1; sleep 2; done; tail -c0 -F ./SCUM/Saved/Logs/SCUM.log --pid=$SC_PID",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "SRCDS_APPID",
+        "name": "Steam-App-ID",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,6"
+        ],
+        "default": "3792580",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieler",
+        "rules": [
+          "required",
+          "integer",
+          "between:1,128"
+        ],
+        "default": "64",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen (Standard 64).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WINDOWS_INSTALL",
+        "name": "Windows-Installation",
+        "rules": [
+          "required",
+          "string",
+          "in:1"
+        ],
+        "default": "1",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Lädt beim Start die neueste Serverversion über Steam (1 = an, 0 = aus).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WINEDEBUG",
+        "name": "Wine-Debug",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "-all",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WINEARCH",
+        "name": "Wine-Architektur",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "win64",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Gefängnisinsel-Survival für bis zu 64 Spieler (Windows-Server, läuft über Wine). Aktualisiert sich beim Start über Steam. Einstellungen in SCUM/Saved/Config/WindowsServer/ServerSettings.ini. Empfohlen: mindestens 12 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "LogLoad: Took"
+    ],
+    "file_denylist": []
+  }
+}

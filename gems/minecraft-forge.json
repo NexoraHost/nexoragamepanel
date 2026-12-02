@@ -1,0 +1,139 @@
+{
+  "slug": "minecraft-forge",
+  "category": "Minecraft",
+  "description": "Der klassische Mod-Loader – für die meisten Modpacks. Mods von CurseForge und Modrinth im Panel installierbar.",
+  "icon": "builtin:pickaxe:#f97316",
+  "version": 1,
+  "updated_at": "2026-11-16T00:27:36.766826+01:00",
+  "gem": {
+    "icon": "builtin:pickaxe:#f97316",
+    "name": "Minecraft: Forge",
+    "stop": {
+      "type": "command",
+      "value": "stop"
+    },
+    "author": "NexoraGamePanel (Installationswege nach Pelican Eggs, MIT)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_25",
+        "label": "Java 25"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_21",
+        "label": "Java 21"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_17",
+        "label": "Java 17"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_11",
+        "label": "Java 11"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_8",
+        "label": "Java 8"
+      }
+    ],
+    "update": {},
+    "install": {
+      "image": "ghcr.io/pelican-eggs/installers:java_25",
+      "script": "#!/bin/bash\n# Installation und Update vor jedem Start (NEXO_UPDATE=1): lädt nur, wenn es etwas Neues gibt.\nset -u\ncd /mnt/server\nUA=\"NexoraGamePanel-Gem\"\nJAR=\"${SERVER_JARFILE:-server.jar}\"\nV=\"${MINECRAFT_VERSION:-latest}\"\nfail() { echo \"$1\"; [ \"${NEXO_UPDATE:-0}\" = \"1\" ] && exit 0 || exit 1; }\nlatest_release() { curl -sf -A \"$UA\" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.latest.release'; }\nF=\"${FORGE_VERSION:-}\"\nPROMO=$(curl -sf -A \"$UA\" https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json) || fail \"Forge-Server nicht erreichbar\"\nif [ \"$V\" = \"latest\" ]; then\n  V=$(echo \"$PROMO\" | jq -r '.promos | keys[] | select(endswith(\"-latest\")) | sub(\"-latest$\"; \"\")' | sort -V | tail -1)\nfi\nif [ -z \"$F\" ] || [ \"$F\" = \"recommended\" ] || [ \"$F\" = \"latest\" ]; then\n  K=recommended; [ \"$F\" = \"latest\" ] && K=latest\n  F=$(echo \"$PROMO\" | jq -r --arg k \"$V-$K\" '.promos[$k] // empty')\n  [ -n \"$F\" ] || F=$(echo \"$PROMO\" | jq -r --arg k \"$V-latest\" '.promos[$k] // empty')\nfi\n[ -n \"$F\" ] || fail \"Forge gibt es für Minecraft $V nicht\"\nif [ \"$(cat .gem-build 2>/dev/null)\" = \"forge-$V-$F\" ]; then echo \"Forge $F für Minecraft $V ist aktuell\"; exit 0; fi\nURL=\"https://maven.minecraftforge.net/net/minecraftforge/forge/$V-$F/forge-$V-$F-installer.jar\"\necho \"Lade Forge $F für Minecraft $V …\"\ncurl -sfL -A \"$UA\" -o installer.jar \"$URL\" || fail \"Download fehlgeschlagen ($URL)\"\ncurl -sfL -A \"$UA\" -o installer.jar.sha1 \"$URL.sha1\" && [ \"$(sha1sum installer.jar | cut -d' ' -f1)\" = \"$(cat installer.jar.sha1)\" ] || { rm -f installer.jar*; fail \"Prüfsumme stimmt nicht – Download verworfen\"; }\nrm -rf libraries/net/minecraftforge/forge unix_args.txt\njava -jar installer.jar --installServer > installer.log 2>&1 || { tail -20 installer.log; rm -f installer.jar*; fail \"Forge-Installation fehlgeschlagen\"; }\nrm -f installer.jar installer.jar.sha1 run.sh run.bat\nif ls libraries/net/minecraftforge/forge/*/unix_args.txt >/dev/null 2>&1; then\n  cp libraries/net/minecraftforge/forge/*/unix_args.txt unix_args.txt\nelse\n  mv forge-$V-$F*.jar \"$JAR\" 2>/dev/null || mv forge-*.jar \"$JAR\"\nfi\necho \"forge-$V-$F\" > .gem-build\n\necho \"$V\" > .mc-version\nif [ ! -f server.properties ]; then\n  printf 'server-port=%s\\nmotd=Ein Minecraft-Server\\n' \"${SERVER_PORT:-25565}\" > server.properties\nfi\necho \"Fertig: Forge $F für Minecraft $V\"\n",
+      "entrypoint": "bash"
+    },
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=85.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -Dusing.aikars.flags=https://mcflags.emc.gs -Daikars.new.flags=true -Dterminal.jline=false -Dterminal.ansi=true {{JVM_FLAGS}} $( [ -f unix_args.txt ] && printf %s @unix_args.txt || printf %s \"-jar {{SERVER_JARFILE}}\" ) nogui",
+    "features": [
+      "eula",
+      "java_version"
+    ],
+    "variables": [
+      {
+        "env": "MINECRAFT_VERSION",
+        "name": "Minecraft-Version",
+        "rules": [
+          "required",
+          "string",
+          "regex:/^(latest|[0-9]+\\.[0-9]+(\\.[0-9]+)?)$/"
+        ],
+        "default": "latest",
+        "description": "„latest“ = neueste Version, sonst z. B. 1.21.4 oder 26.3. Wird beim nächsten Start geladen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "FORGE_VERSION",
+        "name": "Forge-Version",
+        "rules": [
+          "required",
+          "regex:/^(recommended|latest|[0-9]+(\\.[0-9]+){1,3})$/"
+        ],
+        "default": "recommended",
+        "description": "„recommended“ = empfohlene, „latest“ = neueste Forge-Version, sonst z. B. 52.0.40.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MINECRAFT_EULA",
+        "name": "Minecraft-EULA akzeptiert",
+        "rules": [
+          "required",
+          "in:true,false"
+        ],
+        "default": "false",
+        "description": "Ohne Zustimmung zur Minecraft-EULA (aka.ms/MinecraftEULA) startet der Server nicht.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "JVM_FLAGS",
+        "name": "Zusätzliche Java-Parameter",
+        "rules": [
+          "nullable",
+          "string",
+          "max:300",
+          "regex:/^( *-[A-Za-z0-9:+=._,%/-]+)* *$/"
+        ],
+        "default": "",
+        "description": "Optional, für Fortgeschrittene: weitere Java-Parameter. Optimierte Einstellungen (Aikar-Flags) sind schon aktiv; was du hier angibst, hat Vorrang.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_JARFILE",
+        "name": "Server-Datei",
+        "rules": [
+          "required",
+          "regex:/^[A-Za-z0-9._-]+\\.jar$/"
+        ],
+        "default": "server.jar",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Der klassische Mod-Loader – für die meisten Modpacks. Mods von CurseForge und Modrinth im Panel installierbar.",
+    "config_files": [
+      {
+        "find": {
+          "eula": "{{env.MINECRAFT_EULA}}"
+        },
+        "path": "eula.txt",
+        "parser": "properties"
+      },
+      {
+        "find": {
+          "server-ip": "",
+          "query.port": "{{server.build.default.port}}",
+          "server-port": "{{server.build.default.port}}"
+        },
+        "path": "server.properties",
+        "parser": "properties"
+      }
+    ],
+    "done_markers": [
+      ")! For help, type "
+    ],
+    "file_denylist": []
+  }
+}

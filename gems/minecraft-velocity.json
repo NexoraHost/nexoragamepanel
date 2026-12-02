@@ -1,0 +1,106 @@
+{
+  "slug": "minecraft-velocity",
+  "category": "Minecraft",
+  "description": "Proxy für Server-Netzwerke: verbindet mehrere Paper-/Purpur-Server zu einem Netzwerk.",
+  "icon": "builtin:globe:#38bdf8",
+  "version": 1,
+  "updated_at": "2026-11-16T00:27:36.8251+01:00",
+  "gem": {
+    "icon": "builtin:globe:#38bdf8",
+    "name": "Minecraft: Velocity (Proxy)",
+    "stop": {
+      "type": "command",
+      "value": "end"
+    },
+    "author": "NexoraGamePanel (Installationswege nach Pelican Eggs, MIT)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_25",
+        "label": "Java 25"
+      },
+      {
+        "image": "ghcr.io/pterodactyl/yolks:java_21",
+        "label": "Java 21"
+      }
+    ],
+    "update": {},
+    "install": {
+      "image": "ghcr.io/pterodactyl/installers:alpine",
+      "script": "#!/bin/ash\n# Installation und Update vor jedem Start (NEXO_UPDATE=1): lädt nur, wenn es etwas Neues gibt.\nset -u\ncd /mnt/server\nUA=\"NexoraGamePanel-Gem\"\nJAR=\"${SERVER_JARFILE:-server.jar}\"\nV=\"${VELOCITY_VERSION:-latest}\"\nfail() { echo \"$1\"; [ \"${NEXO_UPDATE:-0}\" = \"1\" ] && exit 0 || exit 1; }\nlatest_release() { curl -sf -A \"$UA\" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.latest.release'; }\nB=\"${BUILD_NUMBER:-latest}\"\nAPI=https://fill.papermc.io/v3/projects/velocity\n[ \"$V\" = \"latest\" ] && V=$(curl -sf -A \"$UA\" \"$API\" | jq -r '[.versions | to_entries[] | .value[] | select(test(\"SNAPSHOT\") | not)][0]')\nINFO=$(curl -sf -A \"$UA\" \"$API/versions/$V/builds/$B\") || {\n  # neueste Version dieses Projekts, falls die Minecraft-Version noch nicht unterstützt wird\n  [ \"${VELOCITY_VERSION:-latest}\" = \"latest\" ] && V=$(curl -sf -A \"$UA\" \"$API\" | jq -r '.versions | to_entries | .[0].value[0]') && INFO=$(curl -sf -A \"$UA\" \"$API/versions/$V/builds/$B\")\n}\n[ -n \"${INFO:-}\" ] || fail \"Velocity $V (Build $B) nicht gefunden oder Download-Server nicht erreichbar\"\nID=$(echo \"$INFO\" | jq -r '.id'); URL=$(echo \"$INFO\" | jq -r '.downloads.\"server:default\".url'); SHA=$(echo \"$INFO\" | jq -r '.downloads.\"server:default\".checksums.sha256')\nif [ -f \"$JAR\" ] && [ \"$(cat .gem-build 2>/dev/null)\" = \"velocity-$V-$ID\" ]; then echo \"Velocity $V ist aktuell (Build $ID)\"; exit 0; fi\necho \"Lade Velocity $V, Build $ID …\"\ncurl -sfL -A \"$UA\" -o \"$JAR.neu\" \"$URL\" || { rm -f \"$JAR.neu\"; fail \"Download fehlgeschlagen\"; }\n[ \"$(sha256sum \"$JAR.neu\" | cut -d' ' -f1)\" = \"$SHA\" ] || { rm -f \"$JAR.neu\"; fail \"Prüfsumme stimmt nicht – Download verworfen\"; }\nmv \"$JAR.neu\" \"$JAR\"; echo \"velocity-$V-$ID\" > .gem-build\n\nif [ ! -f velocity.toml ]; then\n  printf 'config-version = \"2.7\"\\nbind = \"0.0.0.0:%s\"\\nmotd = \"<#09add3>Ein Velocity-Proxy\"\\nonline-mode = true\\n' \"${SERVER_PORT:-25577}\" > velocity.toml\nfi\necho \"Fertig: Velocity $V, Build $ID\"\n",
+      "entrypoint": "ash"
+    },
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=85.0 -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:MaxInlineLevel=15 -Dterminal.jline=false -Dterminal.ansi=true {{JVM_FLAGS}} -jar {{SERVER_JARFILE}}",
+    "features": [
+      "eula",
+      "java_version"
+    ],
+    "variables": [
+      {
+        "env": "VELOCITY_VERSION",
+        "name": "Velocity-Version",
+        "rules": [
+          "required",
+          "string",
+          "regex:/^(latest|[0-9]+\\.[0-9]+\\.[0-9]+)$/"
+        ],
+        "default": "latest",
+        "description": "„latest“ = neueste stabile Version, sonst z. B. 3.4.0.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "BUILD_NUMBER",
+        "name": "Build",
+        "rules": [
+          "required",
+          "regex:/^(latest|[0-9]+)$/"
+        ],
+        "default": "latest",
+        "description": "„latest“ = neuester stabiler Build, sonst eine feste Build-Nummer.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "JVM_FLAGS",
+        "name": "Zusätzliche Java-Parameter",
+        "rules": [
+          "nullable",
+          "string",
+          "max:300",
+          "regex:/^( *-[A-Za-z0-9:+=._,%/-]+)* *$/"
+        ],
+        "default": "",
+        "description": "Optional, für Fortgeschrittene: weitere Java-Parameter. Optimierte Einstellungen (Aikar-Flags) sind schon aktiv; was du hier angibst, hat Vorrang.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_JARFILE",
+        "name": "Server-Datei",
+        "rules": [
+          "required",
+          "regex:/^[A-Za-z0-9._-]+\\.jar$/"
+        ],
+        "default": "velocity.jar",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Proxy für Server-Netzwerke: verbindet mehrere Paper-/Purpur-Server zu einem Netzwerk.",
+    "config_files": [
+      {
+        "find": {
+          "bind = ": "bind = \"0.0.0.0:{{server.build.default.port}}\""
+        },
+        "path": "velocity.toml",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Done ("
+    ],
+    "file_denylist": []
+  }
+}

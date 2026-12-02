@@ -1,0 +1,168 @@
+{
+  "slug": "ground-branch",
+  "category": "Shooter",
+  "description": "Taktischer Ego-Shooter von Entwicklern der ersten Rainbow-Six- und Ghost-Recon-Spiele mit viel Waffen- und Ausrüstungsanpassung. Windows-Server, läuft über Wine; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+  "icon": "builtin:crosshair:#4ade80",
+  "version": 1,
+  "updated_at": "2026-11-19T23:03:04.704204+01:00",
+  "gem": {
+    "icon": "builtin:crosshair:#4ade80",
+    "name": "Ground Branch",
+    "stop": {
+      "type": "signal",
+      "value": "SIGINT"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/yolks:wine_staging",
+        "label": "Wine [Staging]"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n\n## File: Pterodactyl Ground Branch Egg - egg-pterodactyl-ground-branch.json\n## Authors: David Wolfe (Red-Thirten)\n## Date: 2023/08/01\n## License: MIT License\n## Image to install with is 'ghcr.io/parkervcp/installers:debian'\n\n# Download and install SteamCMD\nexport HOME=/mnt/server\ncd /tmp\nmkdir -p $HOME/steamcmd $HOME/steamapps\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C $HOME/steamcmd\ncd $HOME/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\n\n# Install game server using SteamCMD\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir $HOME +login anonymous $( [[ \"${WINDOWS_INSTALL}\" == \"1\" ]] && printf %s '+@sSteamCmdForcePlatformType windows' ) +app_update ${SRCDS_APPID} $( [[ -z ${SRCDS_BETAID} ]] || printf %s \"-beta ${SRCDS_BETAID}\" ) $( [[ -z ${SRCDS_BETAPASS} ]] || printf %s \"-betapassword ${SRCDS_BETAPASS}\" ) validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n# Set up 32 and 64 bit libraries\nmkdir -p $HOME/.steam/sdk{32,64}\ncp -v linux32/steamclient.so $HOME/.steam/sdk32/steamclient.so\ncp -v linux64/steamclient.so $HOME/.steam/sdk64/steamclient.so\n\n## Ground Branch setup\n# Make ServerConfig directory and default Server.ini file (since they are not initially present before first server start)\nmkdir -p $HOME/GroundBranch/ServerConfig/ && cd \"$_\"\n\nif [[ ! -f Server.ini ]]; then\n    echo -e '\\nCreating default \"Server.ini\" configuration file...'\n    cat > Server.ini << EOF\n[/Script/RBZooKeeper.ZKServer]\n; Name of the server 64 characters max)\nServerName=Unnamed Ground Branch Server\n\n; The message of the day (512 characters max)\n; e.g. ServerMOTD=This text here is displayed<br>with the 'admin motd' command.\nServerMOTD=\"Welcome!\"\n\n; Set to a jpg image to act as a server banner in-game where possible.\n; (recommended resolution: 788 x 386)\nServerWebBanner=\"\"\n; e.g. ServerWebPage=www.images.com/myimage.jpeg\n\n; Password required to join the server.\n;ServerPassword=\n\n; Password required to join the server as a permanent spectator.\n;SpectatorOnlyPassword=\n\n; Maximum number of players allowed on this server.\nMaxPlayers=16\nMaxSpectators=0\n\n; Set default match types for game modes and round limits:\n; Match types: Continuous, BestOf, FirstTo, Play, PlayUntilWin, TimeLimit.\n; Round limits = number of rounds, except Time Limit match type (minutes).\n; PVE / Co-op:\nPVEMatchType=Continuous\nPVERoundLimit=2\n; PVP:\nPVPMatchType=Continuous\nPVPRoundLimit=3\n; PVP FFA (Free-for-all):\nPVPFFAMatchType=Continuous\nPVPFFARoundLimit=1\nGameRules=((\"AllowCheats\", False),(\"AllowDeadChat\", True),(\"AllowUnrestrictedRadio\", False),(\"AllowUnrestrictedVoice\", False),(\"SpectateEnemies\", True),(\"SpectateForceFirstPerson\", False),(\"SpectateFreeCam\", True),(\"UseTeamRestrictions\", False))\nEOF\nfi\n\necho -e \"\\nGround Branch Dedicated Server successfully installed!\\n\"",
+      "entrypoint": "/bin/bash"
+    },
+    "startup": "wine ./GroundBranch/Binaries/Win64/GroundBranchServer-Win64-Shipping.exe MultiHome=0.0.0.0 Port={{SERVER_PORT}} QueryPort={{QUERY_PORT}} -log & GB_PID=$!; tail -c0 -F ./GroundBranch/Saved/Logs/GroundBranch.log --pid=$GB_PID",
+    "features": [],
+    "variables": [
+      {
+        "env": "AUTO_UPDATE",
+        "name": "Automatisch aktualisieren",
+        "rules": [
+          "boolean"
+        ],
+        "default": "1",
+        "description": "Prüft beim Start auf Server-Updates und installiert sie. 1 = an, 0 = aus.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Max. Spieler",
+        "rules": [
+          "required",
+          "integer",
+          "min:1"
+        ],
+        "default": "16",
+        "description": "Wie viele Spieler gleichzeitig auf den Server dürfen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:255"
+        ],
+        "default": "Unnamed Ground Branch Server",
+        "description": "Name, der in der Serverliste angezeigt wird.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Abfrage-Port",
+        "rules": [
+          "required",
+          "integer",
+          "between:1024,65536"
+        ],
+        "default": "27015",
+        "description": "Port, den Spieler zum Verbinden mit der Lobby eingeben (nicht der Spielwelt-Port). Muss zur Port-Freigabe passen. Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "VALIDATE",
+        "name": "Server-Dateien prüfen (Reparatur)",
+        "rules": [
+          "string",
+          "nullable"
+        ],
+        "default": "",
+        "description": "Leer lassen für aus oder „true“ bzw. „1“ für an. Prüft beim Start alle Server-Dateien und verlängert den Start, nur bei Problemen nutzen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_APPID",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "in:476400"
+        ],
+        "default": "476400",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WINDOWS_INSTALL",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "in:1"
+        ],
+        "default": "1",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WINEARCH",
+        "name": "Technische Einstellung",
+        "rules": [
+          "required",
+          "string",
+          "in:win64"
+        ],
+        "default": "win64",
+        "description": "Nicht ändern.",
+        "user_editable": false,
+        "user_viewable": false
+      },
+      {
+        "env": "WINEDEBUG",
+        "name": "Technische Einstellung",
+        "rules": [
+          "string",
+          "nullable"
+        ],
+        "default": "-all",
+        "description": "Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": false
+      }
+    ],
+    "description": "Taktischer Ego-Shooter von Entwicklern der ersten Rainbow-Six- und Ghost-Recon-Spiele mit viel Waffen- und Ausrüstungsanpassung. Windows-Server, läuft über Wine; aktualisiert sich beim Start über Steam. Empfohlen: mindestens 4 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "MaxPlayers=": "MaxPlayers={{env.MAX_PLAYERS}}",
+          "ServerName=": "ServerName={{env.SERVER_NAME}}"
+        },
+        "path": "GroundBranch/ServerConfig/Server.ini",
+        "parser": "file"
+      },
+      {
+        "find": {
+          "ModPath=": "ModPath=../steamapps/workshop/content/16900/"
+        },
+        "path": "GroundBranch/Config/DefaultModding.ini",
+        "parser": "file"
+      }
+    ],
+    "done_markers": [
+      "Bringing up level for play took"
+    ],
+    "file_denylist": []
+  }
+}

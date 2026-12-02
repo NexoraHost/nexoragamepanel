@@ -1,0 +1,260 @@
+{
+  "slug": "rust-staging",
+  "category": "Survival",
+  "description": "Staging ist die Testversion von Rust mit kommenden Neuerungen, die noch nicht im normalen Spiel sind. Der Server aktualisiert sich beim Start über Steam. Empfohlen: mindestens 12 GB RAM.",
+  "icon": "builtin:skull:#f97316",
+  "version": 1,
+  "updated_at": "2026-11-19T23:03:05.035485+01:00",
+  "gem": {
+    "icon": "builtin:skull:#f97316",
+    "name": "Rust (Staging)",
+    "stop": {
+      "type": "command",
+      "value": "quit"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/pterodactyl/games:rust",
+        "label": "Rust"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/pterodactyl/installers:debian",
+      "script": "#!/bin/bash\n# steamcmd Base Installation Script\n#\n# Server Files: /mnt/server\n\nSRCDS_APPID=258550\n\n## just in case someone removed the defaults.\nif [ \"${STEAM_USER}\" == \"\" ]; then\n    echo -e \"steam user is not set.\\n\"\n    echo -e \"Using anonymous user.\\n\"\n    STEAM_USER=anonymous\n    STEAM_PASS=\"\"\n    STEAM_AUTH=\"\"\nelse\n    echo -e \"user set to ${STEAM_USER}\"\nfi\n\n## download and install steamcmd\ncd /tmp\nmkdir -p /mnt/server/steamcmd\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C /mnt/server/steamcmd\nmkdir -p /mnt/server/steamapps # Fix steamcmd disk write error when this folder is missing\ncd /mnt/server/steamcmd\n\n# SteamCMD fails otherwise for some reason, even running as root.\n# This is changed at the end of the install process anyways.\nchown -R root:root /mnt\nexport HOME=/mnt/server\n\n## install game using steamcmd\n# SteamCMD meldet manchmal „Missing configuration“ – dann bis zu 3× neu versuchen.\nfor _nf_try in 1 2 3; do\n  ./steamcmd.sh +force_install_dir /mnt/server +login ${STEAM_USER} ${STEAM_PASS} ${STEAM_AUTH} +app_update ${SRCDS_APPID} -beta staging ${EXTRA_FLAGS} validate +quit 2>&1 | tee /tmp/steamcmd.log\n  grep -q 'Success! App' /tmp/steamcmd.log && break\n  echo \"SteamCMD fehlgeschlagen – neuer Versuch ($_nf_try/3) …\"; sleep 10\ndone\n\n## set up 32 bit libraries\nmkdir -p /mnt/server/.steam/sdk32\ncp -v linux32/steamclient.so ../.steam/sdk32/steamclient.so\n\n## set up 64 bit libraries\nmkdir -p /mnt/server/.steam/sdk64\ncp -v linux64/steamclient.so ../.steam/sdk64/steamclient.so",
+      "entrypoint": "bash"
+    },
+    "startup": "./RustDedicated -batchmode +server.port {{SERVER_PORT}} +server.queryport {{QUERY_PORT}} +server.identity \"rust\" +rcon.port {{RCON_PORT}} +rcon.web true +server.hostname \\\"{{HOSTNAME}}\\\" +server.level \\\"{{LEVEL}}\\\" +server.description \\\"{{DESCRIPTION}}\\\" +server.url \\\"{{SERVER_URL}}\\\" +server.headerimage \\\"{{SERVER_IMG}}\\\" +server.logoimage \\\"{{SERVER_LOGO}}\\\" +server.maxplayers {{MAX_PLAYERS}} +rcon.password \\\"{{RCON_PASS}}\\\" +server.saveinterval {{SAVEINTERVAL}} +app.port {{APP_PORT}}  $( [ -z ${MAP_URL} ] && printf %s \"+server.worldsize \\\"{{WORLD_SIZE}}\\\" +server.seed \\\"{{WORLD_SEED}}\\\"\" || printf %s \"+server.levelurl {{MAP_URL}}\" ) {{ADDITIONAL_ARGS}}",
+    "features": [
+      "steam_disk_space"
+    ],
+    "variables": [
+      {
+        "env": "HOSTNAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:60"
+        ],
+        "default": "A Rust Server",
+        "description": "So heißt dein Server in der Serverliste.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "FRAMEWORK",
+        "name": "Mod-Framework",
+        "rules": [
+          "required",
+          "in:vanilla,oxide,carbon"
+        ],
+        "default": "vanilla",
+        "description": "„vanilla“ ohne Mods, „oxide“ oder „carbon“ für Plugins. Standard: vanilla.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "LEVEL",
+        "name": "Karte",
+        "rules": [
+          "required",
+          "string",
+          "max:20"
+        ],
+        "default": "Procedural Map",
+        "description": "Welche Karte genutzt wird. Standard: Procedural Map (zufällig erzeugt).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "DESCRIPTION",
+        "name": "Serverbeschreibung",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "Willkommen auf unserem Rust-Server",
+        "description": "Text unter dem Servernamen, z. B. für Regeln. Zeilenumbruch mit \\n.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_URL",
+        "name": "Website",
+        "rules": [
+          "nullable",
+          "url"
+        ],
+        "default": "",
+        "description": "Adresse, die sich beim Klick auf „Visit Website“ öffnet.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WORLD_SIZE",
+        "name": "Weltgröße",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "3000",
+        "description": "Größe der zufälligen Karte in Metern. Standard: 3000.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "WORLD_SEED",
+        "name": "Welt-Seed",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Startwert für die zufällige Karte. Gleicher Seed ergibt dieselbe Karte. Leer lassen für zufällig.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_PLAYERS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "40",
+        "description": "Wie viele Spieler gleichzeitig auf dem Server sein dürfen. Standard: 40.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_IMG",
+        "name": "Bannerbild",
+        "rules": [
+          "nullable",
+          "url"
+        ],
+        "default": "",
+        "description": "Link zu einem Bild, das oben in deinem Serverlisten-Eintrag erscheint.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "QUERY_PORT",
+        "name": "Query-Port",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "27017",
+        "description": "Port für die Serverliste. Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "28016",
+        "description": "Port für die Fernsteuerung (RCON). Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PASS",
+        "name": "RCON-Passwort",
+        "rules": [
+          "required",
+          "regex:/^[\\w.-]*$/",
+          "max:64"
+        ],
+        "default": "",
+        "description": "Passwort für die Fernsteuerung des Servers. Nur Buchstaben, Zahlen, Punkt, Bindestrich und Unterstrich.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVEINTERVAL",
+        "name": "Speicherintervall (Sekunden)",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "60",
+        "description": "Wie oft die Welt gespeichert wird. Standard: 60.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "ADDITIONAL_ARGS",
+        "name": "Zusätzliche Startparameter",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Weitere Startparameter für den Server. Meist leer lassen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "APP_PORT",
+        "name": "Rust+-Port",
+        "rules": [
+          "required",
+          "integer"
+        ],
+        "default": "28082",
+        "description": "Port für die Rust+-App. -1 schaltet sie ab. Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_LOGO",
+        "name": "Server-Logo",
+        "rules": [
+          "nullable",
+          "url"
+        ],
+        "default": "",
+        "description": "Link zu einem runden Logo für die Rust+-App.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAP_URL",
+        "name": "Eigene Karte (Link)",
+        "rules": [
+          "nullable",
+          "url"
+        ],
+        "default": "",
+        "description": "Direkter Download-Link zu einer eigenen Karte. Ein falscher Link lässt den Server abstürzen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SRCDS_BETAID",
+        "name": "Steam-Zweig",
+        "rules": [
+          "required",
+          "string"
+        ],
+        "default": "staging",
+        "description": "Rust-Testzweig (staging). Wird automatisch verwaltet.",
+        "user_editable": false,
+        "user_viewable": true
+      }
+    ],
+    "description": "Staging ist die Testversion von Rust mit kommenden Neuerungen, die noch nicht im normalen Spiel sind. Der Server aktualisiert sich beim Start über Steam. Empfohlen: mindestens 12 GB RAM.",
+    "config_files": [],
+    "done_markers": [
+      "Server startup complete"
+    ],
+    "file_denylist": []
+  }
+}

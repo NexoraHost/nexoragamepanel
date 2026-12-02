@@ -1,0 +1,230 @@
+{
+  "slug": "factorio",
+  "category": "Sandbox & Bauen",
+  "description": "Aufbauspiel, in dem Spieler gemeinsam auf einem fremden Planeten Rohstoffe abbauen und riesige automatisierte Fabriken errichten. Version wählbar (stabil oder experimentell), Mods werden unterstützt. Empfohlen: mindestens 2 GB RAM.",
+  "icon": "builtin:factory:#fb923c",
+  "version": 1,
+  "updated_at": "2026-11-15T21:13:57.997869+01:00",
+  "gem": {
+    "icon": "builtin:factory:#fb923c",
+    "name": "Factorio",
+    "stop": {
+      "type": "command",
+      "value": "/quit"
+    },
+    "author": "NexoraGamePanel · nach Pelican Eggs (MIT, © Michael Parker and Contributors)",
+    "format": "nexoforge/v1",
+    "images": [
+      {
+        "image": "ghcr.io/parkervcp/yolks:debian",
+        "label": "Debian"
+      }
+    ],
+    "install": {
+      "image": "ghcr.io/parkervcp/installers:debian",
+      "script": "#!/bin/bash\n# Factorio Installation Script\n#\n# Server Files: /mnt/server\napt update \napt install -y curl tar xz-utils jq\n\nVERSION_JSON=$(curl -sSL https://factorio.com/api/latest-releases)\n\nlatest_stable=$(echo $VERSION_JSON | jq -r '.stable.headless')\nlatest_experimental=$(echo $VERSION_JSON | jq -r '.experimental.headless')\n\nif [ -z \"${FACTORIO_VERSION}\" ] || [ \"${FACTORIO_VERSION}\" == \"latest\" ]; then\n  DL_VERSION=$latest_stable\nelif [ \"${FACTORIO_VERSION}\" == \"experimental\" ]; then\n  DL_VERSION=$latest_experimental\nelse\n  DL_VERSION=${FACTORIO_VERSION}\nfi\n\nmkdir -p /mnt/server\ncd /mnt/server\n\necho -e \"\\n running 'curl -sL https://www.factorio.com/get-download/${DL_VERSION}/headless/linux64 -o factorio-${DL_VERSION}' \\n\"\n\ncurl -sL https://www.factorio.com/get-download/${DL_VERSION}/headless/linux64 -o factorio-${DL_VERSION}\n\ntar -xf factorio-${DL_VERSION} --strip-components=1 -C /mnt/server\n\nrm factorio-${DL_VERSION}\n\nif [ -e data/map-gen-settings.json ]; then\n    echo \"map-gen exists\"\nelse\n    echo \"copying map-gen default settings\"\n    mv data/map-gen-settings.example.json data/map-gen-settings.json\nfi\n\nif [ -e data/server-settings.json ]; then\n    echo \"server settings exists\"\nelse\n    echo \"copying server default settings\"\n    mv data/server-settings.example.json data/server-settings.json\nfi\n\nif [ -e map-settings.json ]; then\n    echo \"map settings exists\"\nelse\n    echo \"copying map default settings\"\n    mv data/map-settings.example.json data/map-settings.json\nfi\n\nif [ -e ./saves/${SAVE_NAME}.zip ]; then\n    echo \"save file exists\"\nelse\n    ./bin/x64/factorio --create ./saves/${SAVE_NAME} --map-gen-settings data/map-gen-settings.json --map-settings data/map-settings.json\n    chmod o+w ./saves/${SAVE_NAME}.zip\nfi\n\n## install end\necho \"-----------------------------------------\"\necho \"Installation completed...\"\necho \"-----------------------------------------\"",
+      "entrypoint": "bash"
+    },
+    "startup": "[ ! -f \"./saves/{{SAVE_NAME}}.zip\" ] && ./bin/x64/factorio --create ./saves/{{SAVE_NAME}}.zip --map-gen-settings data/map-gen-settings.json --map-settings data/map-settings.json; ./bin/x64/factorio --port {{SERVER_PORT}} --server-settings data/server-settings.json --start-server saves/{{SAVE_NAME}}.zip $( [ \"$RCON_ENABLED\" = \"1\" ] && echo \"--rcon-port {{RCON_PORT}} --rcon-password {{RCON_PASSWORD}}\" )",
+    "features": [],
+    "variables": [
+      {
+        "env": "AFK_KICK",
+        "name": "AFK-Kick (Minuten)",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,3"
+        ],
+        "default": "0",
+        "description": "Nach wie vielen Minuten Untätigkeit Spieler gekickt werden. 0 = aus (Standard).",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "FACTORIO_VERSION",
+        "name": "Factorio-Version",
+        "rules": [
+          "required",
+          "string",
+          "between:3,12"
+        ],
+        "default": "latest",
+        "description": "Welche Version installiert wird: „latest“ (neueste stabile, Standard), „experimental“ oder eine feste Versionsnummer wie 1.1.110. Greift bei Neuinstallation.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "MAX_SLOTS",
+        "name": "Maximale Spieleranzahl",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,3"
+        ],
+        "default": "20",
+        "description": "Wie viele Spieler gleichzeitig auf dem Server sein dürfen. Standard: 20.",
+        "user_editable": false,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_ENABLED",
+        "name": "RCON aktivieren",
+        "rules": [
+          "required",
+          "boolean"
+        ],
+        "default": "0",
+        "description": "Schaltet die Fernsteuerung des Servers per RCON ein.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PASSWORD",
+        "name": "RCON-Passwort",
+        "rules": [
+          "nullable",
+          "string"
+        ],
+        "default": "",
+        "description": "Passwort für die Fernsteuerung per RCON. Nur nötig, wenn RCON aktiviert ist.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "RCON_PORT",
+        "name": "RCON-Port",
+        "rules": [
+          "nullable",
+          "integer"
+        ],
+        "default": "",
+        "description": "Port für die Fernsteuerung per RCON. Nur nötig, wenn RCON aktiviert ist.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_INTERVAL",
+        "name": "Autosave-Intervall (Minuten)",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,3"
+        ],
+        "default": "10",
+        "description": "Wie oft das Spiel automatisch gespeichert wird. Standard: 10 Minuten.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_NAME",
+        "name": "Spielstand",
+        "rules": [
+          "alpha_dash",
+          "between:1,100"
+        ],
+        "default": "gamesave",
+        "description": "Name des Spielstands ohne .zip. Gibt es ihn noch nicht, wird beim Start eine neue Karte erzeugt. Standard: gamesave.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SAVE_SLOTS",
+        "name": "Anzahl Autosaves",
+        "rules": [
+          "required",
+          "numeric",
+          "digits_between:1,3"
+        ],
+        "default": "5",
+        "description": "Wie viele automatische Spielstände aufbewahrt werden. Standard: 5.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_DESC",
+        "name": "Serverbeschreibung",
+        "rules": [
+          "required",
+          "string",
+          "max:200"
+        ],
+        "default": "Description",
+        "description": "Beschreibung, die in der Serverliste angezeigt wird. Höchstens 200 Zeichen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_NAME",
+        "name": "Servername",
+        "rules": [
+          "required",
+          "string",
+          "max:100"
+        ],
+        "default": "Factorio Server",
+        "description": "So heißt dein Server in der Serverliste. Höchstens 100 Zeichen.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_PASSWORD",
+        "name": "Serverpasswort",
+        "rules": [
+          "max:40"
+        ],
+        "default": "",
+        "description": "Passwort zum Betreten des Servers. Leer lassen für einen offenen Server.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_TOKEN",
+        "name": "factorio.com-Token",
+        "rules": [
+          "alpha_num",
+          "max:100"
+        ],
+        "default": "undefined",
+        "description": "Dein Token von factorio.com/profile. Nur nötig, wenn dein Server in der öffentlichen Serverliste erscheinen soll.",
+        "user_editable": true,
+        "user_viewable": true
+      },
+      {
+        "env": "SERVER_USERNAME",
+        "name": "factorio.com-Benutzername",
+        "rules": [
+          "required",
+          "string",
+          "max:40"
+        ],
+        "default": "unnamed",
+        "description": "Dein Benutzername bei factorio.com, passend zum Token. Nur für die öffentliche Serverliste nötig.",
+        "user_editable": true,
+        "user_viewable": true
+      }
+    ],
+    "description": "Aufbauspiel, in dem Spieler gemeinsam auf einem fremden Planeten Rohstoffe abbauen und riesige automatisierte Fabriken errichten. Version wählbar (stabil oder experimentell), Mods werden unterstützt. Empfohlen: mindestens 2 GB RAM.",
+    "config_files": [
+      {
+        "find": {
+          "name": "{{server.build.env.SERVER_NAME}}",
+          "token": "{{server.build.env.SERVER_TOKEN}}",
+          "username": "{{server.build.env.SERVER_USERNAME}}",
+          "description": "{{server.build.env.SERVER_DESC}}",
+          "max_players": "{{server.build.env.MAX_SLOTS}}",
+          "game_password": "{{server.build.env.SERVER_PASSWORD}}",
+          "autosave_slots": "{{server.build.env.SAVE_SLOTS}}",
+          "autosave_interval": "{{server.build.env.SAVE_INTERVAL}}",
+          "afk_autokick_interval": "{{server.build.env.AFK_KICK}}"
+        },
+        "path": "data/server-settings.json",
+        "parser": "json"
+      }
+    ],
+    "done_markers": [
+      "Hosting game at"
+    ],
+    "file_denylist": []
+  }
+}
