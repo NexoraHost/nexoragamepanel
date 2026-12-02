@@ -1,42 +1,50 @@
 @import "tailwindcss";
 @source "../src";
 
-/* Standard-Design „Nexora“: Violett-Schwarz mit Logo-Violett, kantige Ecken. Betreiber überschreiben das per Branding. */
+/* Schrift Inter – mit dem Panel ausgeliefert, keine Verbindung zu fremden Servern (Lizenz: /fonts/Inter-LICENSE.txt). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+}
+
+/* Standard-Design „Graphit“: ruhiges Dunkelgrau, Violett nur als Akzent. Betreiber ändern alles im Design-Studio. */
 @theme {
-  --color-bg: #0b0a12;
-  --color-surface: #13111d;
-  --color-surface-2: #1b1828;
-  --color-line: #2b2640;
-  --color-fg: #efeaf8;
-  --color-muted: #9b94b0;
-  --color-accent: #a855f7;
-  --color-accent-strong: #8f3fe0;
+  --color-bg: #0c0d10;
+  --color-surface: #131418;
+  --color-surface-2: #1a1c21;
+  --color-line: #24262d;
+  --color-fg: #ececef;
+  --color-muted: #8b8d98;
+  --color-accent: #8b5cf6;
+  --color-accent-strong: #7646e8;
   --color-on-accent: #ffffff;
-  --color-ok: #4ade80;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
-  --radius-sm: 0.125rem;
-  --radius-md: 0.25rem;
-  --radius-lg: 0.3rem;
-  --radius-xl: 0.4rem;
-  --radius-2xl: 0.5rem;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-ok: #3ecf8e;
+  --color-warn: #f5a524;
+  --color-bad: #f05252;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-bg text-fg antialiased; }
+body { @apply bg-bg text-fg antialiased; font-feature-settings: "cv11"; }
+/* Zahlen in Tabellen, Statistiken und Balken gleich breit (springen beim Aktualisieren nicht). */
+table, .tabular-nums, [class*="tabular"] { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { letter-spacing: -0.015em; }
 ::selection { background: color-mix(in srgb, var(--color-accent) 40%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 
 @layer components {
-  /* Kleine Überschrift über Seitentiteln und Gruppen: Monospace, gesperrt, mit Akzent-Strich. */
+  /* Kleine Überschrift über Gruppen: ruhig, ohne Großbuchstaben. */
   .nf-eyebrow {
-    @apply flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted;
-  }
-  .nf-eyebrow::before {
-    content: "";
-    @apply h-px w-4 bg-accent;
+    @apply flex items-center gap-2 text-xs font-medium text-muted;
   }
   /* Feines Raster als Hintergrund (Login, leere Flächen). */
   .nf-grid {
@@ -45,9 +53,9 @@ body { @apply bg-bg text-fg antialiased; }
       linear-gradient(to bottom, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px);
     background-size: 32px 32px;
   }
-  /* Karten: leichte Kante oben, damit sie sich vom Hintergrund abheben. */
+  /* Karten: ruhige Fläche mit feiner Kante. */
   .nf-card {
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-fg) 4%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-fg) 3%, transparent);
   }
 }
 
@@ -61,7 +69,7 @@ body { @apply bg-bg text-fg antialiased; }
   /* Beschriftung links, Inhalt der Zelle bleibt zusammen rechts daneben. */
   .nf-table td::before {
     content: attr(data-label); float: left; margin-right: 1rem; text-align: left;
-    font-family: var(--font-mono); font-size: 11px; line-height: 1.25rem; text-transform: uppercase; letter-spacing: 0.05em;
+    font-size: 12px; line-height: 1.25rem;
     color: var(--color-muted);
   }
   /* Erste Spalte = Titel der Karte, Spalten ohne Überschrift (Aktionen, Details) ohne Beschriftung. */

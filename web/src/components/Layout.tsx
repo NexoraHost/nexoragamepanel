@@ -86,7 +86,7 @@ const itemCls = (active: boolean, top: boolean) =>
 
 /** Zwischenüberschrift im Admin-Menü (nur in der Seitenleiste). */
 function NavGroup({ label, top = false }: { label: string; top?: boolean }) {
-  return top ? null : <p className="mt-4 mb-1 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted/60">{label}</p>
+  return top ? null : <p className="mt-5 mb-1 px-3 text-xs font-medium text-muted/70">{label}</p>
 }
 
 function NavItem({ to, icon, label, end, badge, top = false }: { to: string; icon: React.ReactNode; label: string; end?: boolean; badge?: boolean; top?: boolean }) {
@@ -280,7 +280,7 @@ export function Layout() {
   const userBox = (
     <div className="flex flex-col gap-2 border-t border-line pt-4">
       <div className="flex min-w-0 items-center gap-3" title={user?.username}>
-        <div className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 font-mono text-sm font-semibold uppercase text-accent">{user?.username.slice(0, 1)}</div>
+        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/15 text-sm font-semibold uppercase text-accent">{user?.username.slice(0, 1)}</div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user?.username}</p>
           <p className="truncate text-xs text-muted">{user?.is_admin ? t('Administrator') : t('Kunde')}</p>

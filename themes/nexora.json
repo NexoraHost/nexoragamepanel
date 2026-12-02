@@ -1,7 +1,7 @@
 {
   "name": "Nexora",
   "author": "NexoraGamePanel",
-  "description": "Das Standard-Design: Violett auf Schwarz, kantig und klar.",
+  "description": "Das frühere Standard-Design: Violett auf Schwarz, kantig und klar.",
   "style": {
     "theme": "dark",
     "preset": "nexora",
@@ -18,7 +18,7 @@
       "bad": "#f87171"
     },
     "radius": "small",
-    "font": "system",
+    "font": "inter",
     "heading_font": "",
     "density": "normal",
     "font_size": "normal",

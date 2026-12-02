@@ -26,10 +26,10 @@ import { t } from '../../i18n'
 function Stat({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
   return (
     <Card className="flex items-center gap-3 p-4">
-      <div className="rounded-md border border-line bg-surface-2 p-2.5 text-accent">{icon}</div>
+      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent [&>svg]:size-4">{icon}</div>
       <div className="min-w-0">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{label}</p>
-        <p className="truncate font-mono font-semibold tabular-nums">
+        <p className="text-xs text-muted">{label}</p>
+        <p className="truncate text-[15px] font-semibold tabular-nums">
           {value} {sub && <span className="text-sm font-normal text-muted">{sub}</span>}
         </p>
       </div>
@@ -568,7 +568,7 @@ export default function ServerPage() {
         <GameIcon icon={server.template_icon} size="lg" className="mt-0.5 hidden sm:grid" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="truncate text-2xl font-bold tracking-tight">{server.name}</h1>
+            <h1 className="truncate text-[24px] leading-tight font-semibold tracking-tight">{server.name}</h1>
             <StateBadge state={state} suspended={server.suspended} sleeping={server.sleep?.sleeping} />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted">
@@ -577,27 +577,33 @@ export default function ServerPage() {
           </div>
         </div>
         </div>
-        {can(server, 'power') && <div className="flex flex-wrap gap-2">
-          <Button variant="success" icon={<Play className="size-4" />} disabled={!offline || server.suspended || !!server.license_missing?.length} title={server.license_missing?.length ? t('Erst die Lizenz eintragen') : undefined} loading={pending === 'start'} onClick={() => power('start')}>
-            Start
-          </Button>
-          <Button variant="secondary" icon={<RotateCw className="size-4" />} disabled={offline || state === 'installing' || server.suspended} loading={pending === 'restart'} onClick={() => power('restart')}>
-            {t('Neustart')}
-          </Button>
-          <Button variant="danger" icon={<Square className="size-4" />} disabled={offline || state === 'installing'} loading={pending === 'stop'} onClick={() => power('stop')}>
-            Stop
-          </Button>
-          {/* Immer da, solange der Prozess lebt: Ein hängender Server bleibt oft auf „läuft“/„startet“ stehen. */}
-          {(state === 'starting' || state === 'running' || state === 'stopping') && (
-            <Button
-              variant="danger"
-              icon={<Skull className="size-4" />}
-              onClick={() => (state === 'stopping' || confirm(t('Server sofort hart beenden? Nicht gespeicherte Spielstände gehen verloren – nur nutzen, wenn er nicht mehr reagiert.'))) && power('kill')}
-              title={t('Prozess sofort beenden')}
-            >
-              Kill
+        {can(server, 'power') && <div className="flex flex-wrap items-center gap-2">
+          {/* Hauptaktion je nach Zustand: Starten oder Stoppen. */}
+          {offline ? (
+            <Button icon={<Play className="size-4" />} disabled={server.suspended || !!server.license_missing?.length} title={server.license_missing?.length ? t('Erst die Lizenz eintragen') : undefined} loading={pending === 'start'} onClick={() => power('start')}>
+              {t('Starten')}
+            </Button>
+          ) : (
+            <Button variant="secondary" icon={<Square className="size-4" />} disabled={state === 'installing'} loading={pending === 'stop'} onClick={() => power('stop')}>
+              {t('Stoppen')}
             </Button>
           )}
+          <div role="group" aria-label={t('Weitere Aktionen')} className="flex overflow-hidden rounded-md border border-line bg-surface">
+            <button type="button" className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40" disabled={offline || state === 'installing' || server.suspended || pending === 'restart'} onClick={() => power('restart')}>
+              <RotateCw className={cx('size-4', pending === 'restart' && 'animate-spin')} />{t('Neustart')}
+            </button>
+            {/* Immer da, solange der Prozess lebt: Ein hängender Server bleibt oft auf „läuft“/„startet“ stehen. */}
+            {(state === 'starting' || state === 'running' || state === 'stopping') && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 border-l border-line px-3 py-2 text-sm font-medium text-bad transition-colors hover:bg-bad/10"
+                onClick={() => (state === 'stopping' || confirm(t('Server sofort hart beenden? Nicht gespeicherte Spielstände gehen verloren – nur nutzen, wenn er nicht mehr reagiert.'))) && power('kill')}
+                title={t('Prozess sofort beenden – nur wenn er nicht mehr reagiert')}
+              >
+                <Skull className="size-4" />{t('Erzwingen')}
+              </button>
+            )}
+          </div>
         </div>}
       </div>
 

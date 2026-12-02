@@ -213,7 +213,7 @@ function BundledGems({ onDone }: { onDone: () => void }) {
         {shown.length === 0 && <p className="p-4 text-sm text-muted">{t('Keine Treffer')}</p>}
         {groups.map((cat) => (
           <div key={cat}>
-            <p className="sticky top-0 z-10 border-b border-line bg-surface-2 px-4 py-1.5 font-mono text-[11px] uppercase tracking-wider text-muted">{cat} · {shown.filter((e) => e.category === cat).length}</p>
+            <p className="sticky top-0 z-10 border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-medium text-muted">{cat} · {shown.filter((e) => e.category === cat).length}</p>
             <div className="divide-y divide-line">
               {shown.filter((e) => e.category === cat).map((g) => (
                 <div key={g.key} className="flex items-center gap-3 px-4 py-3">
@@ -364,7 +364,7 @@ export default function Templates() {
         <div className="space-y-6">
           {Object.entries(groups).map(([cat, items]) => (
             <section key={cat}>
-              <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">{cat}</h2>
+              <h2 className="mb-3 text-sm font-medium text-muted">{cat}</h2>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {items.map((tpl) => (
                   <Card key={tpl.id} className="flex flex-col p-5">

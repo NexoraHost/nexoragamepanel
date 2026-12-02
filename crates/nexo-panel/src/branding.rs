@@ -133,7 +133,7 @@ pub struct Home {
 
 impl Default for Home {
     fn default() -> Self {
-        Self { blocks_top: Vec::new(), blocks_bottom: Vec::new(), server_list: true, server_view: "grid".into(), title: String::new() }
+        Self { blocks_top: Vec::new(), blocks_bottom: Vec::new(), server_list: true, server_view: "list".into(), title: String::new() }
     }
 }
 
@@ -145,7 +145,7 @@ pub fn alt_palette(theme: &str, accent: &str) -> Vec<(&'static str, String)> {
     let base: &[(&str, &str)] = if theme == "light" {
         &[("bg", "#f6f7fb"), ("surface", "#ffffff"), ("surface-2", "#eef0f6"), ("line", "#dfe3ec"), ("fg", "#141824"), ("muted", "#5f6880"), ("ok", "#059669"), ("warn", "#d97706"), ("bad", "#dc2626")]
     } else {
-        &[("bg", "#0b0a12"), ("surface", "#13111d"), ("surface-2", "#1b1828"), ("line", "#2b2640"), ("fg", "#efeaf8"), ("muted", "#9b94b0"), ("ok", "#4ade80"), ("warn", "#fbbf24"), ("bad", "#f87171")]
+        &[("bg", "#0c0d10"), ("surface", "#131418"), ("surface-2", "#1a1c21"), ("line", "#24262d"), ("fg", "#ececef"), ("muted", "#8b8d98"), ("ok", "#3ecf8e"), ("warn", "#f5a524"), ("bad", "#f05252")]
     };
     let mut out: Vec<(&'static str, String)> = base.iter().map(|(k, v)| (*k, v.to_string())).collect();
     out.push(("accent", accent.to_string()));
@@ -156,8 +156,24 @@ fn colors(list: &[(&str, &str)]) -> BTreeMap<String, String> {
     list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
 
-/// Standard-Design „Nexora“: dunkles Violett-Schwarz mit dem Violett aus dem Logo.
+/// Standard-Design „Graphit“ (ab 0.2.3): ruhiges Dunkelgrau, Violett nur als Akzent.
 pub fn default_colors() -> BTreeMap<String, String> {
+    colors(&[
+        ("bg", "#0c0d10"),
+        ("surface", "#131418"),
+        ("surface-2", "#1a1c21"),
+        ("line", "#24262d"),
+        ("fg", "#ececef"),
+        ("muted", "#8b8d98"),
+        ("accent", "#8b5cf6"),
+        ("ok", "#3ecf8e"),
+        ("warn", "#f5a524"),
+        ("bad", "#f05252"),
+    ])
+}
+
+/// Standard-Design „Nexora“ (0.1.13–0.2.2): dunkles Violett-Schwarz mit dem Violett aus dem Logo.
+fn nexora_colors() -> BTreeMap<String, String> {
     colors(&[
         ("bg", "#0b0a12"),
         ("surface", "#13111d"),
@@ -211,12 +227,18 @@ impl Settings {
         if self.name == "NexoForge" {
             self.name = "NexoraGamePanel".into();
         }
-        let untouched = (self.preset == "nexo" && self.colors == old_default_colors()) || (self.preset == "forge" && self.colors == forge_colors());
+        // Nie angepasste frühere Standard-Designs → aktueller Standard „Graphit“. Eigene Farben bleiben.
+        let untouched = (self.preset == "nexo" && self.colors == old_default_colors())
+            || (self.preset == "forge" && self.colors == forge_colors())
+            || (self.preset == "nexora" && self.colors == nexora_colors());
         if untouched && self.theme == "dark" {
-            self.preset = "nexora".into();
+            self.preset = "graphit".into();
             self.colors = default_colors();
-            if self.radius == "medium" {
-                self.radius = "small".into();
+            if matches!(self.radius.as_str(), "small" | "medium") {
+                self.radius = "medium".into();
+            }
+            if self.font == "system" {
+                self.font = "inter".into();
             }
         }
         self
@@ -229,10 +251,10 @@ impl Default for Settings {
             name: "NexoraGamePanel".into(),
             tagline: "Gameserver-Panel".into(),
             theme: "dark".into(),
-            preset: "nexora".into(),
+            preset: "graphit".into(),
             colors: default_colors(),
-            radius: "small".into(),
-            font: "system".into(),
+            radius: "medium".into(),
+            font: "inter".into(),
             login_title: "Anmelden".into(),
             login_text: "Verwalte deine Gameserver.".into(),
             login_background: "gradient".into(),
@@ -294,6 +316,8 @@ pub fn on_color(hex: &str) -> &'static str {
 
 fn font_stack(font: &str) -> &'static str {
     match font {
+        // Mit dem Panel ausgeliefert (web/public/fonts), keine Verbindung zu fremden Servern.
+        "inter" => r#"Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif"#,
         "rounded" => r#"ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif"#,
         "serif" => r#"ui-serif,Georgia,Cambria,"Times New Roman",serif"#,
         "mono" => r#"ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"#,
@@ -353,7 +377,7 @@ impl Settings {
         if !matches!(self.radius.as_str(), "none" | "small" | "medium" | "large") {
             return Err(bad("ungültige Eckenrundung"));
         }
-        if !matches!(self.font.as_str(), "system" | "rounded" | "serif" | "mono") {
+        if !matches!(self.font.as_str(), "inter" | "system" | "rounded" | "serif" | "mono") {
             return Err(bad("ungültige Schriftart"));
         }
         if !matches!(self.login_background.as_str(), "gradient" | "image" | "plain") {
@@ -432,7 +456,7 @@ impl Settings {
         one_of(&self.nav_style, &["soft", "solid", "line"], "Aktiver Menüpunkt")?;
         one_of(&self.app_background, &["plain", "gradient", "grid", "dots", "image"], "Hintergrund")?;
         one_of(&self.font_size, &["small", "normal", "large"], "Schriftgröße")?;
-        one_of(&self.heading_font, &["", "system", "rounded", "serif", "mono"], "Überschriften-Schrift")?;
+        one_of(&self.heading_font, &["", "inter", "system", "rounded", "serif", "mono"], "Überschriften-Schrift")?;
         if self.background_dim > 90 {
             return Err(bad("Abdunkeln: 0–90 %"));
         }
@@ -777,7 +801,7 @@ mod tests {
         s.colors.insert("accent".into(), "#FF0000".into());
         let v = s.clone().validate().unwrap();
         assert_eq!(v.colors["accent"], "#ff0000");
-        assert_eq!(v.colors["bg"], "#0b0a12"); // fehlende Farben werden ergänzt
+        assert_eq!(v.colors["bg"], "#0c0d10"); // fehlende Farben werden ergänzt
 
         let mut bad_color = Settings::default();
         bad_color.colors.insert("accent".into(), "red".into());
@@ -812,7 +836,7 @@ mod tests {
     fn old_default_design_is_upgraded() {
         let old: Settings = serde_json::from_value(serde_json::json!({ "preset": "nexo", "colors": old_default_colors(), "radius": "medium" })).unwrap();
         let up = old.upgrade_default();
-        assert_eq!((up.preset.as_str(), up.radius.as_str()), ("nexora", "small"));
+        assert_eq!((up.preset.as_str(), up.radius.as_str()), ("graphit", "medium"));
         assert_eq!(up.colors, default_colors());
         // Eigene Farben bleiben unangetastet.
         let mut own = old_default_colors();
@@ -821,6 +845,10 @@ mod tests {
         assert_eq!(custom.upgrade_default().colors, own);
         let forge: Settings = serde_json::from_value(serde_json::json!({ "preset": "forge", "colors": forge_colors(), "radius": "small" })).unwrap();
         assert_eq!(forge.upgrade_default().colors, default_colors());
+        // Unverändertes „Nexora“ (bis 0.2.2) wird zu „Graphit“, mit Inter statt Systemschrift.
+        let nx: Settings = serde_json::from_value(serde_json::json!({ "preset": "nexora", "colors": nexora_colors(), "radius": "small", "font": "system" })).unwrap();
+        let nx = nx.upgrade_default();
+        assert_eq!((nx.preset.as_str(), nx.font.as_str()), ("graphit", "inter"));
         let named: Settings = serde_json::from_value(serde_json::json!({ "name": "NexoForge" })).unwrap();
         assert_eq!(named.upgrade_default().name, "NexoraGamePanel");
         let mine: Settings = serde_json::from_value(serde_json::json!({ "name": "MeinHost Panel" })).unwrap();

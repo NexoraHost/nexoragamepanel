@@ -111,7 +111,12 @@ export default function Servers() {
       ) : shown.length === 0 ? (
         <Card><Empty icon={<Search className="size-6" />} title={t('Keine Treffer')} text={t('Kein Server passt zu „{q}“.', { q })} /></Card>
       ) : (
-        <div className={listView ? 'space-y-2' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
+        <div className={listView ? 'nf-card overflow-hidden rounded-xl border border-line bg-surface' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
+          {listView && (
+            <div className="hidden gap-x-5 border-b border-line px-5 py-2.5 text-xs font-medium text-muted md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_120px_minmax(0,1.2fr)]">
+              <span>{t('Name')}</span><span>{t('Adresse')}</span><span>{t('Status')}</span><span>{t('Auslastung')}</span>
+            </div>
+          )}
           {shown.map((s) => {
             const [ip, port] = (s.address ?? ':').split(':')
             const mem = s.stats?.memory_bytes ?? 0
@@ -119,18 +124,20 @@ export default function Servers() {
             const cpuMax = s.limits.cpu_percent || 100
             if (listView)
               return (
-                <Link key={s.id} to={`/server/${s.id}`} className="group block">
-                  <Card className="nf-lift relative flex flex-wrap items-center gap-x-5 gap-y-2 overflow-hidden px-5 py-3 pl-6 transition-colors group-hover:border-accent/50">
-                    <span className={cx('absolute inset-y-0 left-0 w-1', s.suspended ? 'bg-bad' : STRIP[s.state] ?? 'bg-line')} />
+                <Link key={s.id} to={`/server/${s.id}`} className="group grid items-center gap-x-5 gap-y-2 border-b border-line px-5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-2/50 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_120px_minmax(0,1.2fr)]">
+                  <span className="flex min-w-0 items-center gap-3">
                     <GameIcon icon={s.template_icon} />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-semibold group-hover:text-accent">{s.name}</h3>
-                      <p className="truncate text-sm text-muted">{s.template ?? t('Gameserver')}</p>
-                    </div>
-                    {s.address && <CopyAddress value={displayAddress(ip, port, s.node_public_ip)} />}
-                    <span className="hidden w-40 text-xs text-muted md:block">RAM {formatBytes(mem)} / {formatBytes(memMax)}</span>
-                    <StateBadge state={s.state} suspended={s.suspended} sleeping={s.sleeping} />
-                  </Card>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold group-hover:text-accent">{s.name}</span>
+                      <span className="block truncate text-sm text-muted">{s.template ?? t('Gameserver')}{s.shared && <span className="text-accent"> · {t('geteilt')}</span>}</span>
+                    </span>
+                  </span>
+                  <span className="min-w-0">{s.address && <CopyAddress value={displayAddress(ip, port, s.node_public_ip)} />}</span>
+                  <span><StateBadge state={s.state} suspended={s.suspended} sleeping={s.sleeping} /></span>
+                  <span className="flex flex-col gap-1.5">
+                    <span className="flex justify-between text-xs text-muted"><span>RAM</span><span className="tabular-nums">{formatBytes(mem)} / {formatBytes(memMax)}</span></span>
+                    <span className="h-1 overflow-hidden rounded-full bg-surface-2"><span className={cx('block h-1 rounded-full', memMax && mem / memMax > 0.9 ? 'bg-bad' : 'bg-accent')} style={{ width: `${memMax ? Math.min(100, (mem / memMax) * 100) : 0}%` }} /></span>
+                  </span>
                 </Link>
               )
             return (

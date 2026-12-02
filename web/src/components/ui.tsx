@@ -95,13 +95,13 @@ const stateMeta: Record<ServerState, { label: string; cls: string; dot: string }
 
 export function StateBadge({ state, suspended, sleeping }: { state: ServerState; suspended?: boolean; sleeping?: boolean }) {
   if (suspended)
-    return <span className="inline-flex items-center gap-1.5 rounded-sm bg-bad/10 px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider text-bad">{t('Gesperrt')}</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-bad/10 px-2.5 py-0.5 text-xs font-medium text-bad"><span className="size-1.5 rounded-full bg-bad" />{t('Gesperrt')}</span>
   if (sleeping && state === 'offline')
-    return <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent/10 px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider text-accent" title={t('Startet automatisch, sobald sich jemand verbindet')}>💤 {t('Schläft')}</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent" title={t('Startet automatisch, sobald sich jemand verbindet')}><span className="size-1.5 rounded-full bg-accent" />{t('Schläft')}</span>
   const m = stateMeta[state] ?? stateMeta.unknown
   return (
-    <span className={cx('inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider', m.cls)}>
-      <span className={cx('size-1.5 rounded-[1px]', m.dot)} />
+    <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap', m.cls)}>
+      <span className={cx('size-1.5 rounded-full', m.dot)} />
       {m.label}
     </span>
   )
@@ -114,7 +114,7 @@ export function Meter({ value, max, label, detail }: { value: number; max: numbe
     <div>
       <div className="mb-1 flex justify-between text-xs">
         <span className="text-muted">{label}</span>
-        <span className="font-mono text-[11px] tabular-nums">{detail}</span>
+        <span className="tabular-nums text-muted">{detail}</span>
       </div>
       <div className="relative h-1.5 overflow-hidden rounded-[1px] bg-surface-2">
         <div className={cx('h-full transition-all duration-500', color)} style={{ width: `${pct}%` }} />
@@ -176,8 +176,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <div className="mb-2 h-0.5 w-8 bg-accent" />
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-[26px] leading-tight font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -212,7 +211,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
     <div className="overflow-x-auto">
       <table className="nf-table w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-line bg-surface-2/40 font-mono text-[11px] uppercase tracking-wider text-muted">
+          <tr className="border-b border-line text-xs font-medium text-muted">
             {head.map((h, i) => (
               <th key={i} className="px-5 py-3 font-medium">
                 {h}

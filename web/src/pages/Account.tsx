@@ -289,7 +289,7 @@ function NotificationsCard() {
         <div className="space-y-5">
           {groups.map((g) => (
             <div key={g.title}>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{g.title}</p>
+              <p className="mb-2 text-xs font-medium text-muted">{g.title}</p>
               <div className="space-y-2.5">
                 {g.items.map((e) => (
                   <label key={e.key} className="flex cursor-pointer items-start gap-3">

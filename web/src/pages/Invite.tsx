@@ -94,7 +94,7 @@ export default function Invite({ token }: { token: string }) {
                 </p>
               </div>
               <div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{t('Du darfst')}</p>
+                <p className="mb-2 text-xs font-medium text-muted">{t('Du darfst')}</p>
                 <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
                   {info.permissions.map((p) => (
                     <li key={p} className="flex items-center gap-2"><Check className="size-4 text-ok" /> {PERMISSION_LABELS[p]?.label ?? p}</li>

@@ -138,7 +138,7 @@ export default function Settings() {
         <nav className="-mx-1 flex gap-1 overflow-x-auto pb-2 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:pb-0">
           {GROUPS.map((g) => (
             <div key={g.title} className="contents lg:mb-4 lg:block">
-              <p className="hidden px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted/70 lg:block">{g.title}</p>
+              <p className="hidden px-3 pb-1 text-xs font-medium text-muted/70 lg:block">{g.title}</p>
               {g.items.map((s) => (
                 <NavLink
                   key={s.key}

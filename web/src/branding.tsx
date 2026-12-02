@@ -13,7 +13,7 @@ export type BrandSettings = {
   preset: string
   colors: Record<string, string>
   radius: 'none' | 'small' | 'medium' | 'large'
-  font: 'system' | 'rounded' | 'serif' | 'mono'
+  font: 'inter' | 'system' | 'rounded' | 'serif' | 'mono'
   login_title: string
   login_text: string
   login_background: 'gradient' | 'image' | 'plain'
@@ -38,7 +38,7 @@ export type BrandSettings = {
   background_dim: number
   accent2: string
   font_size: 'small' | 'normal' | 'large'
-  heading_font: '' | 'system' | 'rounded' | 'serif' | 'mono'
+  heading_font: '' | 'inter' | 'system' | 'rounded' | 'serif' | 'mono'
   motion: boolean
   /** Nur in der Verwaltung (GET /api/admin/branding) enthalten. */
   home?: Home
@@ -115,6 +115,7 @@ const RADII = {
   large: ['0.375rem', '0.6rem', '0.85rem', '1.1rem', '1.5rem'],
 }
 const FONTS = {
+  inter: 'Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
   system: 'ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
   rounded: 'ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif',
   serif: 'ui-serif,Georgia,Cambria,"Times New Roman",serif',
@@ -124,14 +125,14 @@ const FONTS = {
 /** Neutrale Farben der umschaltbaren zweiten Variante (gleiche Werte wie im Backend). */
 const ALT_PALETTE = {
   light: { bg: '#f6f7fb', surface: '#ffffff', 'surface-2': '#eef0f6', line: '#dfe3ec', fg: '#141824', muted: '#5f6880', ok: '#059669', warn: '#d97706', bad: '#dc2626' },
-  dark: { bg: '#0b0a12', surface: '#13111d', 'surface-2': '#1b1828', line: '#2b2640', fg: '#efeaf8', muted: '#9b94b0', ok: '#4ade80', warn: '#fbbf24', bad: '#f87171' },
+  dark: { bg: '#0c0d10', surface: '#131418', 'surface-2': '#1a1c21', line: '#24262d', fg: '#ececef', muted: '#8b8d98', ok: '#3ecf8e', warn: '#f5a524', bad: '#f05252' },
 } as const
 
 export function cssVars(s: BrandSettings, appBackgroundUrl?: string | null) {
   const c = s.colors
   const accent = c.accent ?? '#a855f7'
   const [sm, md, lg, xl, xxl] = RADII[s.radius] ?? RADII.medium
-  const font = FONTS[s.font] ?? FONTS.system
+  const font = FONTS[s.font] ?? FONTS.inter
   const heading = s.heading_font ? FONTS[s.heading_font] ?? font : font
   const accent2 = s.accent2 && validHex(s.accent2) ? s.accent2.toLowerCase() : shiftedColor(accent)
   let css =
@@ -317,6 +318,7 @@ const lightStatus = { ok: '#059669', warn: '#d97706', bad: '#dc2626' }
 export type Preset = { id: string; label: string; theme: 'dark' | 'light'; colors: Record<string, string> }
 
 export const PRESETS: Preset[] = [
+  { id: 'graphit', label: t('Graphit (Standard)'), theme: 'dark', colors: { bg: '#0c0d10', surface: '#131418', 'surface-2': '#1a1c21', line: '#24262d', fg: '#ececef', muted: '#8b8d98', accent: '#8b5cf6', ok: '#3ecf8e', warn: '#f5a524', bad: '#f05252' } },
   { id: 'nexora', label: t('Nexora Violett'), theme: 'dark', colors: { bg: '#0b0a12', surface: '#13111d', 'surface-2': '#1b1828', line: '#2b2640', fg: '#efeaf8', muted: '#9b94b0', accent: '#a855f7', ok: '#4ade80', warn: '#fbbf24', bad: '#f87171' } },
   { id: 'forge', label: t('Schmiede'), theme: 'dark', colors: { bg: '#0e0d0c', surface: '#171513', 'surface-2': '#201d1a', line: '#302b26', fg: '#f1ece6', muted: '#9d948b', accent: '#ff7a1a', ok: '#4ade80', warn: '#fbbf24', bad: '#f87171' } },
   { id: 'nexo', label: t('Nexo Blau'), theme: 'dark', colors: { bg: '#0a0d14', surface: '#111623', 'surface-2': '#171d2c', line: '#232a3b', fg: '#e6e9f0', muted: '#8b93a7', accent: '#6d8bff', ...darkStatus } },

@@ -55,7 +55,7 @@ export function DemoBanner() {
     <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
       <Eye className="size-4 shrink-0 text-accent" />
       <span className="flex-1">{t('Das ist eine Demo: Sieh dir alles in Ruhe an – Änderungen sind abgeschaltet, Server lassen sich starten und stoppen.')}</span>
-      {demo.link && <a href={demo.link} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">{t('Jetzt buchen oder testen')} →</a>}
+      {demo.link && <a href={demo.link} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">{t('Kostenlos installieren')} →</a>}
     </div>
   )
 }

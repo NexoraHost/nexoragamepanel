@@ -544,10 +544,10 @@ export default function Design() {
                   <Section title={t('Ecken')}>
                     <Segmented value={draft.radius} onChange={(radius) => update({ radius })} options={[{ value: 'none', label: t('Eckig') }, { value: 'small', label: t('Leicht') }, { value: 'medium', label: t('Rund') }, { value: 'large', label: t('Sehr rund') }]} />
                   </Section>
-                  <Section title={t('Schrift')} hint={t('Nur Systemschriften – es werden keine Schriften von fremden Servern geladen (DSGVO).')}>
-                    <Segmented value={draft.font} onChange={(font) => update({ font })} options={[{ value: 'system', label: t('Modern') }, { value: 'rounded', label: t('Rund') }, { value: 'serif', label: <span style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{t('Klassisch')}</span> }, { value: 'mono', label: <span className="font-mono">{t('Technisch')}</span> }]} />
+                  <Section title={t('Schrift')} hint={t('Inter wird mit dem Panel ausgeliefert, die übrigen sind Systemschriften – es werden keine Schriften von fremden Servern geladen (DSGVO).')}>
+                    <Segmented value={draft.font} onChange={(font) => update({ font })} options={[{ value: 'inter', label: 'Inter' }, { value: 'system', label: t('System') }, { value: 'rounded', label: t('Rund') }, { value: 'serif', label: <span style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{t('Klassisch')}</span> }, { value: 'mono', label: <span className="font-mono">{t('Technisch')}</span> }]} />
                     <p className="pt-1 text-xs text-muted">{t('Überschriften')}</p>
-                    <Segmented value={draft.heading_font} onChange={(heading_font) => update({ heading_font })} options={[{ value: '', label: t('Wie Text') }, { value: 'system', label: t('Modern') }, { value: 'rounded', label: t('Rund') }, { value: 'serif', label: <span style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{t('Klassisch')}</span> }, { value: 'mono', label: <span className="font-mono">{t('Technisch')}</span> }]} />
+                    <Segmented value={draft.heading_font} onChange={(heading_font) => update({ heading_font })} options={[{ value: '', label: t('Wie Text') }, { value: 'inter', label: 'Inter' }, { value: 'system', label: t('System') }, { value: 'rounded', label: t('Rund') }, { value: 'serif', label: <span style={{ fontFamily: 'ui-serif, Georgia, serif' }}>{t('Klassisch')}</span> }, { value: 'mono', label: <span className="font-mono">{t('Technisch')}</span> }]} />
                   </Section>
                   <div className="grid gap-5 sm:grid-cols-2">
                     <Section title={t('Schriftgröße')}>

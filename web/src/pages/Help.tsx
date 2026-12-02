@@ -42,7 +42,7 @@ export default function Help() {
       {toc.length > 2 && (
         <aside className="hidden xl:block">
           <nav className="sticky top-8 space-y-1 text-sm">
-            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{t('Inhalt')}</p>
+            <p className="mb-2 text-xs font-medium text-muted">{t('Inhalt')}</p>
             {toc.map((h) => <a key={h.id} href={`#${h.id}`} className={cx('block rounded px-2 py-1 text-muted hover:bg-surface-2 hover:text-fg')}>{h.text}</a>)}
             <div className="border-t border-line pt-2">
               {Object.entries(DOCS).filter(([k]) => k !== doc).map(([k, v]) => <Link key={k} to={`/hilfe/${k}`} className="block rounded px-2 py-1 text-muted hover:text-fg">{t('Anleitung')}: {v.title}</Link>)}

@@ -1,0 +1,39 @@
+{
+  "name": "Graphit",
+  "author": "NexoraGamePanel",
+  "description": "Das Standard-Design: ruhiges Dunkelgrau, Violett nur als Akzent, Schrift Inter.",
+  "style": {
+    "theme": "dark",
+    "preset": "graphit",
+    "colors": {
+      "bg": "#0c0d10",
+      "surface": "#131418",
+      "surface-2": "#1a1c21",
+      "line": "#24262d",
+      "fg": "#ececef",
+      "muted": "#8b8d98",
+      "accent": "#8b5cf6",
+      "ok": "#3ecf8e",
+      "warn": "#f5a524",
+      "bad": "#f05252"
+    },
+    "radius": "medium",
+    "font": "inter",
+    "heading_font": "",
+    "density": "normal",
+    "font_size": "normal",
+    "card_style": "bordered",
+    "button_style": "solid",
+    "button_shape": "default",
+    "header_style": "surface",
+    "nav_style": "soft",
+    "app_background": "plain",
+    "background_dim": 60,
+    "accent2": "",
+    "motion": true,
+    "login_background": "gradient",
+    "layout": "sidebar",
+    "theme_switch": false,
+    "custom_css": ""
+  }
+}

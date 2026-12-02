@@ -201,7 +201,7 @@ export function SearchPalette({ open, onClose, admin }: { open: boolean; onClose
             lastGroup = item.kind
             return (
               <div key={item.key}>
-                {header && <p className="px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-wider text-muted/70">{header}</p>}
+                {header && <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted/70">{header}</p>}
                 <button
                   data-index={i}
                   onMouseMove={() => setActive(i)}

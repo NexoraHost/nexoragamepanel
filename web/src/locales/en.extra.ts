@@ -727,7 +727,7 @@ export const en_extra: Record<string, string> = {
   'Als Hoster': 'As host',
   'Als Kunde': 'As customer',
   'Das ist eine Demo: Sieh dir alles in Ruhe an – Änderungen sind abgeschaltet, Server lassen sich starten und stoppen.': 'This is a demo: look around freely – changes are disabled, servers can be started and stopped.',
-  'Jetzt buchen oder testen': 'Book or try it now',
+  'Kostenlos installieren': 'Install for free',
   'In der Demo nicht möglich – hier kannst du dir alles ansehen, aber nichts ändern.': 'Not available in the demo – you can look at everything but not change anything.',
   'Erkannt:': 'Detected:',
   'Dieser Server ist ein normaler Minecraft-Server (Vanilla) – der kann keine Plugins oder Mods laden. Wechsle dazu das Spiel auf Paper (Plugins) oder Fabric/NeoForge (Mods).': 'This is a plain Minecraft server (Vanilla) – it cannot load plugins or mods. Switch the game to Paper (plugins) or Fabric/NeoForge (mods).',
@@ -820,4 +820,11 @@ export const en_extra: Record<string, string> = {
   "Ungespeicherte Änderungen – rechts siehst du die Vorschau.": "Unsaved changes – the preview is on the right.",
   "Eigene Infoseiten für deine Kunden – aus Bausteinen, ohne Code. Z. B. Startseite, Regeln, FAQ, Kontakt. Bestellungen und Preise gehören in deinen Shop.": "Your own info pages for customers – built from blocks, no code. E.g. home page, rules, FAQ, contact. Orders and prices belong in your shop.",
   "Schließen": "Close",
+  // Graphit-Design
+  "Inter wird mit dem Panel ausgeliefert, die übrigen sind Systemschriften – es werden keine Schriften von fremden Servern geladen (DSGVO).": "Inter ships with the panel, the others are system fonts – no fonts are loaded from third-party servers (GDPR).",
+  "Auslastung": "Usage",
+  "Weitere Aktionen": "More actions",
+  "Prozess sofort beenden – nur wenn er nicht mehr reagiert": "Kill the process immediately – only if it no longer responds",
+  "Erzwingen": "Force stop",
+  "Graphit (Standard)": "Graphite (default)",
 }
