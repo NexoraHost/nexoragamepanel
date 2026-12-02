@@ -2,6 +2,8 @@
 
 Freies Gameserver-Panel für Hoster und Communities: Weboberfläche und API in Rust und React, mit eigenem Node-Daemon. Docker wird nicht gebraucht, die Gameserver laufen mit `crun`, eigenem Netzwerk und Ressourcen-Limits.
 
+Ein Projekt von [NexoraHost](https://nexorahost.com) – dort läuft es auch im eigenen Hosting-Betrieb. Projektseite: [nexoragamepanel.com](https://nexoragamepanel.com), Live-Demo: [demo.nexoragamepanel.com](https://demo.nexoragamepanel.com).
+
 Lizenz: [AGPL-3.0](LICENSE). Du darfst es frei nutzen, verändern und weitergeben. Wer eine veränderte Version für andere betreibt, zum Beispiel als Hoster, muss deren Quellcode ebenfalls unter der AGPL bereitstellen.
 
 | Komponente | Läuft auf | Aufgabe |

@@ -68,7 +68,9 @@ export function BrandFooter({ className }: { className?: string }) {
           {l.label}
         </a>
       ))}
-      {(branding?.powered_by ?? true) && <span className="opacity-70">{t('Powered by NexoraGamePanel')}</span>}
+      {(branding?.powered_by ?? true) && (
+        <a href="https://nexoragamepanel.com" target="_blank" rel="noopener" className="opacity-70 hover:text-fg hover:opacity-100">{t('Powered by NexoraGamePanel')}</a>
+      )}
     </div>
   )
 }
