@@ -33,6 +33,9 @@ pub struct NodeConfig {
     pub tls_dir: PathBuf,
     /// SFTP-Adresse (`off` = deaktiviert).
     pub sftp_bind: String,
+    /// Vorführ-Node (`NODE_DEMO=true`): Server starten nur eine Attrappe ohne Spiel und ohne
+    /// offenen Port – die Konsole zeigt die letzte echte Ausgabe, verbinden kann sich niemand.
+    pub demo: bool,
 }
 
 impl NodeConfig {
@@ -68,6 +71,7 @@ impl NodeConfig {
             tls: env_or("NODE_TLS", "on") != "off",
             tls_dir: PathBuf::from(env_or("NODE_TLS_DIR", "/etc/nexoforge/node-tls")),
             sftp_bind: env_or("NODE_SFTP_BIND", "0.0.0.0:2022"),
+            demo: env_or("NODE_DEMO", "false") == "true",
         })
     }
 }

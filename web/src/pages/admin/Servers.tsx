@@ -163,7 +163,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         <Field label={t('Spiel (Gem)')}>
           <Select value={f.template_id} onChange={(e) => setF({ ...f, template_id: e.target.value, image: '' })} required>
             <option value="">{t('Bitte wählen …')}</option>
-            {tpls.map((x) => <option key={x.id} value={x.id}>{x.category} – {x.name}</option>)}
+            {tpls.map((x) => <option key={x.id} value={x.id}>{t(x.category)} – {x.name}</option>)}
           </Select>
         </Field>
         <Field label={t('Image')}>
@@ -199,7 +199,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
           <p className="mb-3 text-sm font-medium">{t('Variablen')}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {tpl.variables.map((v) => (
-              <Field key={v.env} label={v.name} hint={v.env}>
+              <Field key={v.env} label={t(v.name)} hint={v.env}>
                 <Input value={env[v.env] ?? ''} onChange={(e) => setEnv({ ...env, [v.env]: e.target.value })} />
               </Field>
             ))}

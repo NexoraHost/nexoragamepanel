@@ -28,7 +28,7 @@ export default function CrashHelp({ server, socket, state, reload }: { server: S
   const analyze = useCallback((manual: boolean) => {
     api.get<{ crashed: boolean; findings: Finding[] }>(`/api/servers/${server.id}/diagnose`).then((r) => {
       if (r.crashed || manual) {
-        setFindings(manual && r.findings.length === 0 ? [{ level: 'info', title: 'Alles in Ordnung', text: 'In den letzten Konsolenzeilen gibt es keine bekannten Probleme.' }] : r.findings)
+        setFindings(manual && r.findings.length === 0 ? [{ level: 'info', title: t('Alles in Ordnung'), text: t('In den letzten Konsolenzeilen gibt es keine bekannten Probleme.') }] : r.findings)
         setHidden(false)
         setDone(null)
       }

@@ -827,4 +827,16 @@ export const en_extra: Record<string, string> = {
   "Prozess sofort beenden – nur wenn er nicht mehr reagiert": "Kill the process immediately – only if it no longer responds",
   "Erzwingen": "Force stop",
   "Graphit (Standard)": "Graphite (default)",
+  // Beispielinhalte der öffentlichen Demo (Startseite, Anmeldung)
+  'Willkommen in der Demo': "Welcome to the demo",
+  'So sieht NexoraGamePanel für deine Kunden aus. Die Startseite baust du im Design-Studio aus Bausteinen – Banner, Texte, Kacheln, Hinweise, Videos und FAQ.': "This is what NexoraGamePanel looks like for your customers. You build the home page in the design studio from blocks – banners, text, tiles, notices, videos and FAQ.",
+  'Konsole & Dateien': "Console & files",
+  'Live-Konsole, Dateimanager, SFTP und Statistiken für jeden Server.': "Live console, file manager, SFTP and statistics for every server.",
+  'Backups & Sicherheit': "Backups & security",
+  'Automatische Backups, Zwei-Faktor-Anmeldung und getrennte Netze pro Kunde.': "Automatic backups, two-factor sign-in and separate networks per customer.",
+  '70+ Spiele': "70+ games",
+  'Minecraft, ARK, Rust, Palworld, Valheim und viele mehr – mit einem Klick.': "Minecraft, ARK, Rust, Palworld, Valheim and many more – with one click.",
+  'Demo: Du kannst dich überall umsehen und Server starten oder stoppen. Änderungen sind gesperrt, gestoppte Server laufen nach ein paar Minuten wieder.': "Demo: you can look around everywhere and start or stop servers. Changes are disabled, and stopped servers start again after a few minutes.",
+  'Sieh dir NexoraGamePanel an – als Hoster oder als Kunde. Änderungen sind in der Demo gesperrt.': "Take a look at NexoraGamePanel – as a host or as a customer. Changes are disabled in the demo.",
+  'In den letzten Konsolenzeilen gibt es keine bekannten Probleme.': "No known problems in the latest console lines.",
 }

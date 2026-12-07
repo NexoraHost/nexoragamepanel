@@ -281,7 +281,7 @@ function ThemeCard({ theme, active, onPick }: { theme: ThemeFile; active: boolea
       </div>
       <div className="space-y-1 bg-surface-2 px-3 py-2">
         <div className="flex items-center justify-between gap-2 text-sm font-medium">{theme.name}{active && <Check className="size-4 text-accent" />}</div>
-        {theme.description && <p className="line-clamp-2 text-xs text-muted">{theme.description}</p>}
+        {theme.description && <p className="line-clamp-2 text-xs text-muted">{t(theme.description)}</p>}
         <div className="flex flex-wrap gap-1">{tags.map((x) => <span key={x} className="rounded bg-bg px-1.5 py-0.5 text-[10px] text-muted">{x}</span>)}</div>
       </div>
     </button>

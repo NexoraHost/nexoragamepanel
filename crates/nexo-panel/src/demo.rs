@@ -5,6 +5,7 @@
 //!   Konsolenbefehle, SFTP, Downloads (Backups, DB-Sicherung, Datenexport) sind gesperrt.
 //! - Von Besuchern werden keine IP-Adressen oder Browser-Kennungen gespeichert.
 //! - Ein Hintergrundjob startet gestoppte Server wieder und leert das Protokoll.
+//! - Echte IP-Adressen (Panel, Nodes, Server) erscheinen in keiner Antwort, sondern Beispieladressen.
 
 use crate::{
     error::{ApiError, ApiResult},
@@ -122,10 +123,85 @@ pub async fn guard(State(s): State<AppState>, req: Request, next: Next) -> Respo
     let path = req.uri().path();
     let read = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     let blocked = path.starts_with("/api/") && if read { read_blocked(path) } else { !write_allowed(path) };
-    if !blocked {
-        return next.run(req).await;
+    if blocked {
+        return (StatusCode::FORBIDDEN, Json(json!({ "error": BLOCKED, "demo": true }))).into_response();
     }
-    (StatusCode::FORBIDDEN, Json(json!({ "error": BLOCKED, "demo": true }))).into_response()
+    let resp = next.run(req).await;
+    hide_ips(&s, resp).await
+}
+
+/// Echte Adressen → Beispieladressen (203.0.113.x, nur für Dokumentation reserviert).
+/// Gilt für JSON-Antworten; die Liste der Adressen wird jede Minute neu gelesen.
+async fn hide_ips(s: &AppState, resp: Response) -> Response {
+    let json = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("application/json"));
+    if !json {
+        return resp;
+    }
+    let ips = real_ips(s).await;
+    if ips.is_empty() {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 32 * 1024 * 1024).await else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "interner Fehler" }))).into_response();
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let out = mask(&text, &ips);
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(out))
+}
+
+static IPS: std::sync::LazyLock<std::sync::Mutex<(Vec<String>, Option<Instant>)>> = std::sync::LazyLock::new(Default::default);
+
+async fn real_ips(s: &AppState) -> Vec<String> {
+    {
+        let c = IPS.lock().unwrap();
+        if c.1.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
+            return c.0.clone();
+        }
+    }
+    let mut ips: Vec<String> = s.cfg.public_ips.iter().map(|i| i.to_string()).collect();
+    let rows: Vec<(String,)> = sqlx::query_as("SELECT DISTINCT public_ip FROM nodes WHERE tenant_id = $1 UNION SELECT DISTINCT a.ip FROM allocations a JOIN nodes n ON n.id = a.node_id WHERE n.tenant_id = $1")
+        .bind(s.tenant_id)
+        .fetch_all(&s.db)
+        .await
+        .unwrap_or_default();
+    ips.extend(rows.into_iter().map(|r| r.0));
+    ips.retain(|i| i.parse::<std::net::IpAddr>().is_ok_and(|a| !a.is_unspecified() && !a.is_loopback()));
+    ips.sort_by_key(|i| std::cmp::Reverse(i.len()));
+    ips.dedup();
+    *IPS.lock().unwrap() = (ips.clone(), Some(Instant::now()));
+    ips
+}
+
+/// Jede echte Adresse (als ganze Adresse, nicht als Teil einer längeren) ersetzen.
+fn mask(text: &str, ips: &[String]) -> String {
+    let mut out = text.to_string();
+    for (n, ip) in ips.iter().enumerate() {
+        let fake = if ip.contains(':') { format!("2001:db8::{}", n + 10) } else { format!("203.0.113.{}", n + 10) };
+        let mut res = String::with_capacity(out.len());
+        let mut rest = out.as_str();
+        while let Some(pos) = rest.find(ip.as_str()) {
+            let before = rest[..pos].chars().next_back();
+            let after = rest[pos + ip.len()..].chars().next();
+            let edge = |c: Option<char>| c.is_none_or(|c| !(c.is_ascii_hexdigit() || c == '.' || c == ':'));
+            res.push_str(&rest[..pos]);
+            res.push_str(if edge(before) && edge(after) || (edge(before) && after == Some(':') && !ip.contains(':')) { &fake } else { ip });
+            rest = &rest[pos + ip.len()..];
+        }
+        res.push_str(rest);
+        out = res;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn adressen_werden_ersetzt() {
+        let ips = vec!["94.103.172.121".to_string(), "94.103.172.12".to_string()];
+        assert_eq!(super::mask(r#"{"a":"94.103.172.121:25565","b":"94.103.172.12","c":"194.103.172.121"}"#, &ips), r#"{"a":"203.0.113.10:25565","b":"203.0.113.11","c":"194.103.172.121"}"#);
+    }
 }
 
 /// Hält die Demo in Ordnung: gestoppte Server wieder starten (alle 10 Minuten),

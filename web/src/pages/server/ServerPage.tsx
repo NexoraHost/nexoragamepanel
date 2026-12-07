@@ -54,7 +54,7 @@ function SecretInput({ value, onChange, disabled, placeholder }: { value: string
 function LicenseHint({ v }: { v: ServerDetail['variables'][number] }) {
   return (
     <span>
-      {v.description}
+      {v.description && t(v.description)}
       {v.license_url && <> {' '}<a href={v.license_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-accent underline">{t('Schlüssel holen')} <ExternalLink className="size-3" /></a></>}
     </span>
   )
@@ -102,7 +102,7 @@ function LicenseCard({ server, offline, reload }: { server: ServerDetail; offlin
         {error && <Alert>{error}</Alert>}
         {!canEdit && <Alert kind="info">{t('Die Lizenz kann nur jemand mit dem Recht „Einstellungen“ eintragen.')}</Alert>}
         {vars.map((v) => (
-          <Field key={v.env} label={v.name} hint={<LicenseHint v={v} />}>
+          <Field key={v.env} label={t(v.name)} hint={<LicenseHint v={v} />}>
             <SecretInput value={values[v.env] ?? ''} disabled={!canEdit} onChange={(val) => setValues({ ...values, [v.env]: val })} />
           </Field>
         ))}
@@ -126,7 +126,7 @@ function VariableInput({ v, value, onChange }: { v: ServerDetail['variables'][nu
     const on = value.trim() !== ''
     return (
       <span className="flex items-center gap-3 py-1.5">
-        {rules.includes('nullable') && <Switch on={on} disabled={!v.editable} onChange={(next) => onChange(next ? '0' : '')} label={v.name} />}
+        {rules.includes('nullable') && <Switch on={on} disabled={!v.editable} onChange={(next) => onChange(next ? '0' : '')} label={t(v.name)} />}
         <span className="text-sm">{on ? (value === '0' ? t('wird beim Speichern vergeben') : value) : t('aus')}</span>
       </span>
     )
@@ -139,7 +139,7 @@ function VariableInput({ v, value, onChange }: { v: ServerDetail['variables'][nu
     const on = value === 'true' || value === '1'
     return (
       <span className="flex items-center gap-3 py-1.5">
-        <Switch on={on} disabled={!v.editable} onChange={(next) => onChange(numeric ? (next ? '1' : '0') : next ? 'true' : 'false')} label={v.name} />
+        <Switch on={on} disabled={!v.editable} onChange={(next) => onChange(numeric ? (next ? '1' : '0') : next ? 'true' : 'false')} label={t(v.name)} />
         <span className="text-sm text-muted">{on ? t('an') : t('aus')}</span>
       </span>
     )
@@ -398,10 +398,10 @@ function GemSwitchCard({ server, offline, reload }: { server: ServerDetail; offl
         <Field label={t('Neues Spiel')}>
           <Select value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">{t('Bitte wählen …')}</option>
-            {choices.map((g) => <option key={g.id} value={g.id}>{g.category ? `${g.category} · ` : ''}{g.name}</option>)}
+            {choices.map((g) => <option key={g.id} value={g.id}>{g.category ? `${t(g.category)} · ` : ''}{g.name}</option>)}
           </Select>
         </Field>
-        {target?.description && <p className="text-xs text-muted">{target.description}</p>}
+        {target?.description && <p className="text-xs text-muted">{t(target.description)}</p>}
         <label className="flex items-center justify-between gap-4">
           <span>
             <span className="block text-sm font-medium">{t('Alte Dateien löschen')}</span>

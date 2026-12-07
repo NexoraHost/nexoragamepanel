@@ -62,8 +62,8 @@ export function LoginCard({ preview, onSubmit, error, busy, form, setForm, extra
       </div>
       <form onSubmit={onSubmit ?? ((e) => e.preventDefault())} className="nf-card space-y-4 rounded-lg border border-line border-t-2 border-t-accent bg-surface/95 p-6 shadow-2xl shadow-black/40 backdrop-blur">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">{s?.login_title || t('Anmelden')}</h1>
-          {s?.login_text && <p className="text-sm text-muted">{s.login_text}</p>}
+          <h1 className="text-xl font-bold tracking-tight">{s?.login_title ? t(s.login_title) : t('Anmelden')}</h1>
+          {s?.login_text && <p className="text-sm text-muted">{t(s.login_text)}</p>}
         </div>
         {error && <Alert>{error}</Alert>}
         <Field label={t('Benutzername oder E-Mail')}>

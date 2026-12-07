@@ -68,7 +68,20 @@ können sich alles ansehen, aber nichts ändern.
    systemctl restart nexoforge-panel
    ```
 
-4. **Testen:** `https://demo.example.com` öffnen. Auf der Anmeldeseite stehen die Knöpfe
+   Im Demo-Modus zeigt das Panel statt der echten IP-Adressen Beispieladressen (203.0.113.x).
+
+4. **Node als Attrappe laufen lassen (empfohlen).** In `/etc/nexoforge/node.env` ergänzen:
+
+   ```
+   NODE_DEMO=true
+   ```
+
+   Danach `systemctl restart nexoforge-node`. Die Server starten dann kein Spiel mehr: Die
+   Konsole zeigt die letzte echte Ausgabe (IP-Adressen unkenntlich), Start und Stopp
+   funktionieren, aber es ist kein Port offen und niemand kann sich verbinden. Die Server
+   also vorher einmal echt laufen lassen (Schritt 2), damit die Konsole etwas zeigt.
+
+5. **Testen:** `https://demo.example.com` öffnen. Auf der Anmeldeseite stehen die Knöpfe
    „Als Hoster“ und „Als Kunde“.
 
 ## Später etwas ändern

@@ -1611,6 +1611,10 @@ impl Manager {
         if args.is_empty() {
             args = vec!["/bin/sh".into(), "-c".into(), startup];
         }
+        if self.cfg.demo {
+            env.insert("NEXO_DEMO_LOG".into(), demo_log(&self.volume_dir(spec.id)));
+            args = vec!["/bin/sh".into(), "-c".into(), DEMO_STUB.into()];
+        }
 
         let cid = server.container_id();
         let lease = self
@@ -1653,7 +1657,13 @@ impl Manager {
             server.on_line(line, &spec.template.done_markers);
         }
         self.attach(server.clone(), conn, spec.template.done_markers.clone());
-        if let Some(ns) = netns {
+        if self.cfg.demo {
+            let s = server.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                s.promote_running();
+            });
+        } else if let Some(ns) = netns {
             Self::watch_port(server.clone(), ns, spec.allocation.port, !spec.template.done_markers.is_empty());
         }
         // Kill kam genau während des Startens: jetzt gibt es den Container – beenden.
@@ -2371,6 +2381,83 @@ mod tests {
 
 /// Vom Image ausgegebene Startzeile (`:/home/container$ …` bzw. `container~ …`): enthält oft den Text
 /// der Startmeldung selbst und darf den Server deshalb nicht als „läuft“ markieren.
+/// Attrappe für Vorführ-Nodes: gibt die gespeicherte Konsole aus und wartet auf „stop“ oder ein Signal.
+/// Kein Spiel, kein offener Port.
+const DEMO_STUB: &str = r#"trap 'exit 0' INT TERM HUP
+printf '%s\n' "$NEXO_DEMO_LOG"
+while :; do
+  if read -r l; then
+    case "$l" in stop|end|quit|exit|shutdown) exit 0 ;; esac
+  else
+    sleep 3600 & wait $!
+  fi
+done"#;
+
+/// Letzte Zeilen der echten Spielkonsole (Minecraft: logs/latest.log) für die Attrappe –
+/// IP-Adressen werden unkenntlich gemacht (Spieler-Logins, Bind-Adressen).
+fn demo_log(volume: &std::path::Path) -> String {
+    let text = std::fs::read(volume.join("logs/latest.log"))
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    let lines: Vec<&str> = text.lines().collect();
+    let tail = &lines[lines.len().saturating_sub(60)..];
+    let out = if tail.is_empty() {
+        "[Demo] Server started\n[Demo] Ready".to_string()
+    } else {
+        tail.iter().map(|l| mask_ips(l)).collect::<Vec<_>>().join("\n")
+    };
+    out.chars().take(32 * 1024).collect()
+}
+
+/// IPv4-Adressen in einer Zeile durch `x.x.x.x` ersetzen.
+fn mask_ips(line: &str) -> String {
+    let b = line.as_bytes();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < b.len() {
+        let start = i;
+        let mut parts = 0;
+        let mut j = i;
+        while parts < 4 {
+            let d0 = j;
+            while j < b.len() && b[j].is_ascii_digit() && j - d0 < 3 {
+                j += 1;
+            }
+            if j == d0 {
+                break;
+            }
+            parts += 1;
+            if parts < 4 {
+                if j < b.len() && b[j] == b'.' {
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+        }
+        let boundary_before = start == 0 || !(b[start - 1].is_ascii_digit() || b[start - 1] == b'.');
+        if parts == 4 && boundary_before && (j >= b.len() || !b[j].is_ascii_digit()) {
+            out.push_str("x.x.x.x");
+            i = j;
+        } else {
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod demo_tests {
+    #[test]
+    fn ips_werden_verdeckt() {
+        assert_eq!(super::mask_ips("Steve[/94.103.172.121:51234] logged in"), "Steve[/x.x.x.x:51234] logged in");
+        assert_eq!(super::mask_ips("Version 1.21.4 ok"), "Version 1.21.4 ok");
+        assert_eq!(super::mask_ips("äö 10.0.0.1"), "äö x.x.x.x");
+    }
+}
+
 fn is_startup_echo(line: &str) -> bool {
     let mut rest = line;
     while let Some(r) = rest.strip_prefix('\u{1b}') {

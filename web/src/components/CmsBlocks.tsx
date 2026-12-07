@@ -89,7 +89,18 @@ function Faq({ b }: { b: Extract<Block, { type: 'faq' }> }) {
   )
 }
 
-export function CmsBlock({ b }: { b: Block }) {
+/** Texte eines Bausteins durch t() schicken: Gibt es zu einem deutschen Text eine Übersetzung
+ * (z. B. Beispielinhalte der Demo), erscheint sie auf Englisch – alles andere bleibt, wie der Hoster es schrieb. */
+const SKIP = new Set(['type', 'image', 'url', 'button_url', 'icon', 'kind', 'align', 'size', 'provider', 'video_id', 'columns'])
+function localize<T>(v: T, key = ''): T {
+  if (typeof v === 'string') return (SKIP.has(key) || !v ? v : t(v)) as T
+  if (Array.isArray(v)) return v.map((x) => localize(x)) as T
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, localize(x, k)])) as T
+  return v
+}
+
+export function CmsBlock({ b: raw }: { b: Block }) {
+  const b = localize(raw)
   switch (b.type) {
     case 'hero':
       return (

@@ -203,7 +203,7 @@ export default function Split({ serverId, onChanged }: { serverId: string; onCha
             </Field>
             <Field label={t('Spiel')}>
               <Select value={gem} onChange={(e) => { setGem(e.target.value); setEnv({}) }}>
-                {o.gems.map((g) => <option key={g.id} value={g.id}>{g.category ? `${g.category} · ` : ''}{g.name}</option>)}
+                {o.gems.map((g) => <option key={g.id} value={g.id}>{g.category ? `${t(g.category)} · ` : ''}{g.name}</option>)}
               </Select>
             </Field>
           </div>
@@ -214,7 +214,7 @@ export default function Split({ serverId, onChanged }: { serverId: string; onCha
               <summary className="cursor-pointer text-sm font-medium">{t('Startparameter (optional)')}</summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {selectedGem.variables.map((v) => (
-                  <Field key={v.env} label={v.name} hint={v.description}>
+                  <Field key={v.env} label={t(v.name)} hint={v.description && t(v.description)}>
                     <Input value={env[v.env] ?? ''} placeholder={v.default} onChange={(e) => setEnv({ ...env, [v.env]: e.target.value })} />
                   </Field>
                 ))}

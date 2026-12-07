@@ -196,7 +196,7 @@ function BundledGems({ onDone }: { onDone: () => void }) {
   }
 
   if (!catalog) return <Spinner />
-  const entries: Entry[] = catalog.gems.map((g) => ({ key: g.slug, name: g.name, category: g.category || t('Sonstige'), icon: g.icon, text: g.description, version: g.version, state: g.update ? 'update' : g.template_id ? 'have' : 'new', take: () => takeCatalog(g) }))
+  const entries: Entry[] = catalog.gems.map((g) => ({ key: g.slug, name: g.name, category: t(g.category || 'Sonstige'), icon: g.icon, text: t(g.description), version: g.version, state: g.update ? 'update' : g.template_id ? 'have' : 'new', take: () => takeCatalog(g) }))
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = entries.filter((e) => words.every((w) => `${e.name} ${e.category} ${e.text}`.toLowerCase().includes(w)))
   const groups = [...new Set(shown.map((e) => e.category))].sort((a, b) => a.localeCompare(b))
@@ -364,7 +364,7 @@ export default function Templates() {
         <div className="space-y-6">
           {Object.entries(groups).map(([cat, items]) => (
             <section key={cat}>
-              <h2 className="mb-3 text-sm font-medium text-muted">{cat}</h2>
+              <h2 className="mb-3 text-sm font-medium text-muted">{t(cat)}</h2>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {items.map((tpl) => (
                   <Card key={tpl.id} className="flex flex-col p-5">
@@ -382,7 +382,7 @@ export default function Templates() {
                         <button onClick={() => remove(tpl)} className="rounded p-1 text-muted hover:text-bad" title={t('Löschen')} aria-label={t('Gem löschen')}><Trash2 className="size-4" /></button>
                       </div>
                     </div>
-                    <p className="mt-1 line-clamp-2 flex-1 text-sm text-muted">{tpl.description || t('Keine Beschreibung')}</p>
+                    <p className="mt-1 line-clamp-2 flex-1 text-sm text-muted">{tpl.description ? t(tpl.description) : t('Keine Beschreibung')}</p>
                     <div className="mt-4 flex flex-wrap gap-1.5 text-xs">
                       <span className="rounded-full bg-surface-2 px-2 py-0.5">{t('{n} Images', { n: tpl.images?.length ?? 0 })}</span>
                       <span className="rounded-full bg-surface-2 px-2 py-0.5">{t('{n} Variablen', { n: tpl.variables?.length ?? 0 })}</span>
