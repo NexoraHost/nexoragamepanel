@@ -326,7 +326,7 @@ export const PRESETS: Preset[] = [
   { id: 'ember', label: t('Glut'), theme: 'dark', colors: { bg: '#120c0a', surface: '#1b1310', 'surface-2': '#241915', line: '#36261f', fg: '#f2e8e3', muted: '#a8948a', accent: '#f97316', ...darkStatus } },
   { id: 'violet', label: t('Violett'), theme: 'dark', colors: { bg: '#0d0a14', surface: '#151022', 'surface-2': '#1d162e', line: '#2c2242', fg: '#ece6f5', muted: '#9a8fb0', accent: '#a78bfa', ...darkStatus } },
   { id: 'crimson', label: t('Karmesin'), theme: 'dark', colors: { bg: '#110a0c', surface: '#1a1013', 'surface-2': '#24161a', line: '#382128', fg: '#f3e6e9', muted: '#a88f95', accent: '#f43f5e', ...darkStatus } },
-  { id: 'graphite', label: t('Graphit'), theme: 'dark', colors: { bg: '#0b0b0c', surface: '#141416', 'surface-2': '#1c1c1f', line: '#2a2a2e', fg: '#ededef', muted: '#8e8e96', accent: '#e4e4e7', ...darkStatus } },
+  { id: 'graphite', label: t('Anthrazit'), theme: 'dark', colors: { bg: '#0b0b0c', surface: '#141416', 'surface-2': '#1c1c1f', line: '#2a2a2e', fg: '#ededef', muted: '#8e8e96', accent: '#e4e4e7', ...darkStatus } },
   { id: 'light', label: t('Hell'), theme: 'light', colors: { bg: '#f6f7fb', surface: '#ffffff', 'surface-2': '#eef0f6', line: '#dfe3ec', fg: '#141824', muted: '#5f6880', accent: '#4f6ef7', ...lightStatus } },
   { id: 'light-green', label: t('Hell Grün'), theme: 'light', colors: { bg: '#f5f8f6', surface: '#ffffff', 'surface-2': '#ecf3ef', line: '#d9e6de', fg: '#12201a', muted: '#587064', accent: '#059669', ...lightStatus } },
   { id: 'light-sand', label: t('Sand'), theme: 'light', colors: { bg: '#f8f5ef', surface: '#fffdf9', 'surface-2': '#f1ece2', line: '#e4dccd', fg: '#231d14', muted: '#6f6352', accent: '#c2410c', ...lightStatus } },

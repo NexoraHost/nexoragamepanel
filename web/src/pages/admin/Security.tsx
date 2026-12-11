@@ -9,7 +9,7 @@ type MailSettings = { configured: boolean; host?: string; port?: number; securit
 export function MailCard() {
   const [cur, setCur] = useState<MailSettings | null>(null)
   const [f, setF] = useState({ host: '', port: '587', security: 'starttls', username: '', password: '', from_address: '', from_name: '' })
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null)
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error' | 'info'; text: string; detail?: string } | null>(null)
   const [to, setTo] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -21,12 +21,14 @@ export function MailCard() {
   }, [])
   useEffect(load, [load])
 
+  const store = () => api.put('/api/admin/mail', { ...f, port: +f.port, password: f.password || null })
+
   async function save(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setMsg(null)
     try {
-      await api.put('/api/admin/mail', { ...f, port: +f.port, password: f.password || null })
+      await store()
       setMsg({ kind: 'ok', text: t('Gespeichert. Schicke eine Test-E-Mail, um es zu prüfen.') })
       load()
     } catch (err) {
@@ -36,42 +38,78 @@ export function MailCard() {
     }
   }
 
+  // Testen speichert vorher – sonst würde mit den alten Angaben getestet.
   async function test() {
     setBusy(true)
     setMsg(null)
-    const r = await api.post<{ ok: boolean; error?: string }>('/api/admin/mail/test', { to }).catch((e) => ({ ok: false, error: (e as Error).message }))
-    setMsg(r.ok ? { kind: 'ok', text: t('Test-E-Mail an {to} verschickt.', { to }) } : { kind: 'error', text: t('Versand fehlgeschlagen: {error}', { error: r.error }) })
-    setBusy(false)
+    try {
+      await store()
+      load()
+      const r = await api.post<{ ok: boolean; error?: string; detail?: string }>('/api/admin/mail/test', { to })
+      setMsg(r.ok
+        ? { kind: 'ok', text: t('Hat geklappt! Die Test-E-Mail ist an {to} unterwegs.', { to }) }
+        : { kind: 'error', text: t(r.error ?? 'Die E-Mail konnte nicht verschickt werden. Prüfe die Angaben.'), detail: r.detail })
+    } catch (err) {
+      setMsg({ kind: 'error', text: (err as Error).message })
+    } finally {
+      setBusy(false)
+    }
   }
+
+  // Verschlüsselung gewählt → passenden Standard-Port eintragen (eigene Ports bleiben)
+  const setSecurity = (security: string) => {
+    const standard = ['', '25', '465', '587', '80', '443', '8080', '8443'].includes(f.port)
+    const port = !standard ? f.port : security === 'tls' ? '465' : security === 'starttls' ? '587' : '25'
+    setF({ ...f, security, port })
+  }
+  // Benutzer ist meist die E-Mail-Adresse – als Absender übernehmen, solange dort nichts anderes steht
+  const setUser = (username: string) => {
+    const follow = !f.from_address || f.from_address === f.username
+    setF({ ...f, username, from_address: follow && username.includes('@') ? username : f.from_address })
+  }
+  const webPort = ['80', '443', '8080', '8443'].includes(f.port)
+  const needLogin = f.security !== 'none'
 
   if (!cur) return <Spinner />
   return (
     <Card>
       <CardHeader title={<span className="flex items-center gap-2"><Mail className="size-4 text-accent" /> {t('E-Mail-Versand')}</span>} subtitle={t('Für „Passwort vergessen“, Einladungen per E-Mail und Konten nach einem Umzug.')} />
       <form onSubmit={save} className="space-y-4 p-5">
-        {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+        {msg && (
+          <Alert kind={msg.kind}>
+            {msg.text}
+            {msg.detail && (
+              <details className="mt-2 text-xs opacity-80">
+                <summary className="cursor-pointer">{t('Technische Details')}</summary>
+                <code className="mt-1 block break-all">{msg.detail}</code>
+              </details>
+            )}
+          </Alert>
+        )}
         {!cur.configured && <Alert kind="info">{t('Noch nicht eingerichtet – „Passwort vergessen“ wird auf der Anmeldeseite erst danach angezeigt.')}</Alert>}
         <div className="grid gap-4 md:grid-cols-[1fr_7rem_10rem]">
           <Field label={t('SMTP-Server')}><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value })} placeholder="smtp.example.com" required /></Field>
           <Field label="Port"><Input value={f.port} onChange={(e) => setF({ ...f, port: e.target.value.replace(/\D/g, '') })} required /></Field>
           <Field label={t('Verschlüsselung')}>
-            <Select value={f.security} onChange={(e) => setF({ ...f, security: e.target.value })}>
+            <Select value={f.security} onChange={(e) => setSecurity(e.target.value)}>
               <option value="starttls">STARTTLS</option>
               <option value="tls">SSL/TLS</option>
               <option value="none">{t('keine')}</option>
             </Select>
           </Field>
         </div>
+        {webPort && <Alert kind="error">{t('Dieser Port ist für Webseiten, nicht für E-Mail. Nimm Port 465 mit SSL/TLS oder Port 587 mit STARTTLS.')}</Alert>}
+        <p className="text-xs text-muted">{t('Die Angaben bekommst du von deinem E-Mail-Anbieter. Meist: Port 465 mit SSL/TLS, Benutzer und Passwort wie bei der Anmeldung im Webmail.')}</p>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label={t('Benutzer (optional)')}><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="off" /></Field>
-          <Field label={t('Passwort')} hint={cur.has_password ? t('Leer lassen = unverändert') : undefined}><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" /></Field>
-          <Field label={t('Absender-Adresse')}><Input type="email" value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="noreply@example.com" required /></Field>
+          <Field label={t('Benutzer')} hint={t('Meist die volle E-Mail-Adresse des Postfachs')}><Input value={f.username} onChange={(e) => setUser(e.target.value)} placeholder="noreply@example.com" autoComplete="off" required={needLogin} /></Field>
+          <Field label={t('Passwort')} hint={cur.has_password ? t('Leer lassen = unverändert') : t('Das Passwort dieses Postfachs')}><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" required={needLogin && !cur.has_password} /></Field>
+          <Field label={t('Absender-Adresse')} hint={t('Am besten dieselbe Adresse wie beim Benutzer')}><Input type="email" value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="noreply@example.com" required /></Field>
           <Field label={t('Absender-Name (optional)')}><Input value={f.from_name} onChange={(e) => setF({ ...f, from_name: e.target.value })} placeholder={t('Dein Hosting')} /></Field>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4">
           <div className="flex items-end gap-2">
             <Field label={t('Test an')}><Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={t('du@example.com')} /></Field>
-            <Button type="button" variant="secondary" icon={<Send className="size-4" />} disabled={!cur.configured || !to} loading={busy} onClick={test}>{t('Testen')}</Button>
+            <Button type="button" variant="secondary" icon={<Send className="size-4" />} disabled={!to || !f.host} loading={busy} onClick={test}>{t('Testen')}</Button>
           </div>
           <div className="flex gap-2">
             {cur.configured && <Button type="button" variant="ghost" onClick={() => confirm(t('E-Mail-Versand abschalten?')) && api.put('/api/admin/mail', { host: 'x', port: 1, security: 'none', from_address: 'x@x.de', remove: true }).then(load)}>{t('Abschalten')}</Button>}

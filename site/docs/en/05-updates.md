@@ -13,7 +13,7 @@ New versions are published as [GitHub releases](https://github.com/NexoraHost/ne
 ## On the server
 
 ```bash
-nexoforge-update
+nexora-update
 ```
 
 updates everything installed on that server (panel and/or node).

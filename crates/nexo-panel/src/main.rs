@@ -115,6 +115,24 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // CLI: nexo-panel require-2fa on|off – 2FA-Pflicht für Admins umschalten (z. B. wenn man
+    // ohne eingerichtete 2FA nicht mehr in die Verwaltung kommt).
+    if args.get(1).map(String::as_str) == Some("require-2fa") {
+        let on = match args.get(2).map(String::as_str) {
+            Some("on") => true,
+            Some("off") => false,
+            _ => anyhow::bail!("Aufruf: nexo-panel require-2fa on|off"),
+        };
+        sqlx::query("INSERT INTO panel_settings (tenant_id, require_2fa_admin) VALUES ($1, $2) ON CONFLICT (tenant_id) DO UPDATE SET require_2fa_admin = $2")
+            .bind(state.tenant_id)
+            .bind(on)
+            .execute(&state.db)
+            .await?;
+        state.audit(None, None, "security.require_2fa", serde_json::json!({ "enabled": on, "via": "cli" })).await;
+        println!("{}", if on { "2FA ist jetzt für Administratoren Pflicht." } else { "2FA ist für Administratoren nicht mehr Pflicht." });
+        return Ok(());
+    }
+
     // CLI: nexo-panel create-admin <benutzer> <email>
     if args.get(1).map(String::as_str) == Some("create-admin") {
         let (Some(user), Some(email)) = (args.get(2), args.get(3)) else {

@@ -136,7 +136,8 @@ pub async fn worker(s: AppState) {
             .ok()
             .flatten();
         let (enabled, hour, last) = row.unwrap_or((true, 3, None));
-        let due = enabled && Local::now().hour() as i32 == hour && last.is_none_or(|l| Utc::now() - l > chrono::Duration::hours(20));
+        // Noch nie gesichert (neues Panel): gleich die erste Sicherung, nicht erst nachts.
+        let due = enabled && (last.is_none() || (Local::now().hour() as i32 == hour && last.is_some_and(|l| Utc::now() - l > chrono::Duration::hours(20))));
         if due {
             let res = run(&s).await;
             if let Err(e) = &res {

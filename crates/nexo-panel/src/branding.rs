@@ -784,9 +784,23 @@ pub async fn index(State(s): State<AppState>) -> Response {
         .replace("</head>", &format!("{inject}</head>"));
     // Keine fremden Skripte, Bilder, Schriften oder Verbindungen: schützt vor eingeschleustem Code und
     // verhindert, dass Besucher-IPs an Dritte gehen (auch nicht über eigenes CSS des Hosters).
+    // Die eigene Domain zusätzlich erlauben: Der Einrichtungsassistent läuft noch über
+    // http://<IP> und muss am Ende prüfen, ob https://<domain> schon antwortet – sonst blockiert
+    // der Browser diese Prüfung und der Assistent wartet ewig. Steht die Domain beim Laden der
+    // Seite noch nicht fest (Einrichtung läuft, Domain wird erst im Assistenten gewählt), ist
+    // jede HTTPS-Adresse erlaubt; danach nur noch die eigene. Die Domain ist bei der Einrichtung
+    // streng geprüft (nur Buchstaben, Ziffern, Punkt, Bindestrich).
+    let domain = s.site.domain();
+    let own = if domain.is_empty() {
+        " https:".to_string()
+    } else if domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+        format!(" https://{domain}")
+    } else {
+        String::new()
+    };
     let csp = format!(
         "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; \
-         connect-src 'self'; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+         connect-src 'self'{own}; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
     );
     ([(header::CACHE_CONTROL, "no-cache".to_string()), (header::CONTENT_SECURITY_POLICY, csp)], Html(html)).into_response()
 }

@@ -1612,7 +1612,7 @@ impl Manager {
             args = vec!["/bin/sh".into(), "-c".into(), startup];
         }
         if self.cfg.demo {
-            env.insert("NEXO_DEMO_LOG".into(), demo_log(&self.volume_dir(spec.id)));
+            env.insert("NEXO_DEMO_LOG".into(), demo_log(&self.volume_dir(spec.id), &spec.template.done_markers));
             args = vec!["/bin/sh".into(), "-c".into(), DEMO_STUB.into()];
         }
 
@@ -2395,11 +2395,15 @@ done"#;
 
 /// Letzte Zeilen der echten Spielkonsole (Minecraft: logs/latest.log) für die Attrappe –
 /// IP-Adressen werden unkenntlich gemacht (Spieler-Logins, Bind-Adressen).
-fn demo_log(volume: &std::path::Path) -> String {
+fn demo_log(volume: &std::path::Path, markers: &[String]) -> String {
     let text = std::fs::read(volume.join("logs/latest.log"))
         .map(|b| String::from_utf8_lossy(&b).into_owned())
         .unwrap_or_default();
-    let lines: Vec<&str> = text.lines().collect();
+    let mut lines: Vec<&str> = text.lines().collect();
+    // Nur bis zur „bereit“-Meldung – das Herunterfahren vom letzten echten Lauf nicht zeigen.
+    if let Some(i) = lines.iter().position(|l| markers.iter().any(|m| !m.is_empty() && l.contains(m.as_str()))) {
+        lines.truncate(i + 1);
+    }
     let tail = &lines[lines.len().saturating_sub(60)..];
     let out = if tail.is_empty() {
         "[Demo] Server started\n[Demo] Ready".to_string()

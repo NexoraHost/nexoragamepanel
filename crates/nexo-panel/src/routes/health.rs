@@ -148,7 +148,8 @@ async fn health(AdminUser(_): AdminUser, State(s): State<AppState>) -> ApiResult
         warnings.push(warn("warn", "Die tägliche Sicherung der Panel-Datenbank ist ausgeschaltet".into(), "/admin/settings/backups"));
     } else if let Some(e) = &db_error {
         warnings.push(warn("critical", format!("Letzte Sicherung der Panel-Datenbank fehlgeschlagen: {e}"), "/admin/settings/backups"));
-    } else if db_last.is_none_or(|t| Utc::now() - t > chrono::Duration::hours(36)) {
+    } else if db_last.map_or(installed_at(&s).await.is_some_and(|t| Utc::now() - t > chrono::Duration::hours(36)), |t| Utc::now() - t > chrono::Duration::hours(36)) {
+        // Noch nie gesichert zählt erst ab der Einrichtung – ein neues Panel ist nicht „seit 36 Stunden ungesichert“.
         warnings.push(warn("warn", "Die Panel-Datenbank wurde seit über 36 Stunden nicht gesichert".into(), "/admin/settings/backups"));
     }
     let (failed_backups, failed_uploads): (i64, i64) = sqlx::query_as(
@@ -300,4 +301,9 @@ mod tests {
     fn versions() {
         assert!(super::older("0.1.4", "0.1.5") && super::older("0.1.9", "0.1.10") && !super::older("0.2.0", "0.1.10") && !super::older("0.1.5", "0.1.5"));
     }
+}
+
+/// Wann das Panel eingerichtet wurde (Ende des Einrichtungsassistenten)
+async fn installed_at(s: &AppState) -> Option<DateTime<Utc>> {
+    sqlx::query_scalar::<_, Option<DateTime<Utc>>>("SELECT completed_at FROM setup_state WHERE id = 1").fetch_optional(&s.db).await.ok().flatten().flatten()
 }

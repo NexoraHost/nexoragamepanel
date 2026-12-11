@@ -261,6 +261,13 @@ async fn list_nodes(AdminUser(_): AdminUser, State(s): State<AppState>, Query(q)
                 r.cpu_model = model.chars().take(120).collect();
                 r.cpu_mhz = mhz;
             }
+            // Kernzahl gleich übernehmen – sonst steht ein neuer Node bis zur nächsten Messung
+            // (bis zu 5 Minuten) mit „0 Kerne frei“ da.
+            let cpus = host.get("cpus").and_then(Value::as_i64).unwrap_or(0) as i32;
+            if cpus > 0 && cpus != r.cpu_cores {
+                let _ = sqlx::query("UPDATE nodes SET cpu_cores = $2 WHERE id = $1").bind(r.id).bind(cpus).execute(&s.db).await;
+                r.cpu_cores = cpus;
+            }
         }
     }
     Ok(Json(

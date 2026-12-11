@@ -186,7 +186,7 @@ function Startup({ server, reload }: { server: ServerDetail; reload: () => void 
         {server.variables.length === 0 && <p className="text-sm text-muted">{t('Dieses Gem hat keine einstellbaren Variablen.')}</p>}
         <div className="grid gap-5 md:grid-cols-2">
           {server.variables.map((v) => (
-            <Field key={v.env} label={<span title={v.env}>{v.name}{v.license && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">{t('Lizenz')}</span>}{v.port && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">{t('automatisch')}</span>}</span>} hint={v.license ? <LicenseHint v={v} /> : v.description}>
+            <Field key={v.env} label={<span title={v.env}>{t(v.name)}{v.license && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">{t('Lizenz')}</span>}{v.port && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-normal text-accent">{t('automatisch')}</span>}</span>} hint={v.license ? <LicenseHint v={v} /> : v.description && t(v.description)}>
               <VariableInput v={v} value={values[v.env] ?? ''} onChange={(val) => setValues({ ...values, [v.env]: val })} />
             </Field>
           ))}

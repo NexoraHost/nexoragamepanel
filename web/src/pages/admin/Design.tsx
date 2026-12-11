@@ -8,7 +8,7 @@ import {
 } from '../../branding'
 import { Alert, Button, Card, Field, Input, PageHeader, Spinner, Switch, Textarea, cx } from '../../components/ui'
 import { LoginBackdrop, LoginCard } from '../Login'
-import { NAV_ICONS } from '../../components/Layout'
+import { NAV_ICON_LABELS, NAV_ICONS } from '../../components/Layout'
 import { BlockList, withVideoIds } from './Pages'
 import { locale, t } from '../../i18n'
 
@@ -56,12 +56,13 @@ function Tiles<T extends string>({ value, options, onChange, cols = 2 }: { value
           type="button"
           onClick={() => onChange(o.value)}
           title={o.hint}
-          className={cx('overflow-hidden rounded-lg border-2 text-left transition-colors', value === o.value ? 'border-accent' : 'border-line hover:border-muted/50')}
+          className={cx('relative overflow-hidden rounded-lg border-2 text-left transition-colors', value === o.value ? 'border-accent' : 'border-line hover:border-muted/50')}
         >
-          <div className="grid h-16 place-items-center bg-bg p-2">{o.sample}</div>
-          <div className="flex items-center justify-between gap-1 bg-surface-2 px-2.5 py-1.5 text-xs">
-            <span className="font-medium">{o.label}</span>
-            {value === o.value && <Check className="size-3.5 text-accent" />}
+          <div className="grid h-16 place-items-center overflow-hidden bg-bg p-2">{o.sample}</div>
+          {/* Häkchen als Ecke oben rechts – neben dem Namen wurde es bei schmalen Kacheln abgeschnitten */}
+          {value === o.value && <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-accent text-on-accent"><Check className="size-3" /></span>}
+          <div className="bg-surface-2 px-2.5 py-1.5 text-xs">
+            <span className="block truncate font-medium">{o.label}</span>
           </div>
         </button>
       ))}
@@ -523,7 +524,7 @@ export default function Design() {
                         { value: 'bordered', label: t('Rahmen'), sample: box('h-10 w-14 rounded border border-line bg-surface') },
                         { value: 'flat', label: t('Flach'), sample: box('h-10 w-14 rounded bg-surface') },
                         { value: 'elevated', label: t('Schatten'), sample: box('h-10 w-14 rounded bg-surface', { boxShadow: '0 8px 18px -6px rgb(0 0 0 / .55)' }) },
-                        { value: 'glass', label: t('Glas'), sample: <div className="relative h-10 w-14"><div className="absolute -top-1 -left-1 size-7 rounded-full bg-accent/70" /><div className="absolute inset-0 rounded border border-fg/10 bg-surface/50 backdrop-blur-sm" /></div> },
+                        { value: 'glass', label: t('Glas'), sample: <div className="relative h-10 w-14"><div className="absolute left-1 top-1 size-6 rounded-full bg-accent/70" /><div className="absolute inset-0 rounded border border-fg/10 bg-surface/50 backdrop-blur-sm" /></div> },
                       ]}
                     />
                   </Section>
@@ -652,7 +653,7 @@ export default function Design() {
                             <div className="flex items-center gap-2">
                               <span className="grid size-9 shrink-0 place-items-center rounded-md border border-line text-muted"><Icon className="size-4" /></span>
                               <select value={l.icon} onChange={(e) => setL({ icon: e.target.value })} aria-label={t('Symbol')} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
-                                {Object.keys(NAV_ICONS).map((k) => <option key={k} value={k}>{k}</option>)}
+                                {Object.keys(NAV_ICONS).map((k) => <option key={k} value={k}>{t(NAV_ICON_LABELS[k] ?? k)}</option>)}
                               </select>
                               <Input value={l.label} maxLength={30} placeholder={t('Text')} onChange={(e) => setL({ label: e.target.value })} className="min-w-0 flex-1" />
                               <Button variant="ghost" onClick={() => update({ nav_links: draft.nav_links.filter((_, j) => j !== i) })} aria-label={t('Menüpunkt entfernen')}><Trash2 className="size-4" /></Button>

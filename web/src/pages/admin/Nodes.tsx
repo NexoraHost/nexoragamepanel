@@ -105,7 +105,7 @@ function ClassSummary({ nodes, classes }: { nodes: Node[]; classes: boolean }) {
                 {ramPhys > 0 && <span className={small}>{t('von {v}', { v: gb(ramPhys) })}{reserve > 0 ? ` · ${t('{n} % Reserve', { n: reserve })}` : ''}</span>}
               </td>
               <td className="px-5 py-3 text-sm tabular-nums">
-                {t('{n} Kerne frei', { n: (cpuFree / 100).toFixed(1).replace(/\.0$/, '') })}
+                {cores > 0 ? t('{n} Kerne frei', { n: (cpuFree / 100).toFixed(1).replace(/\.0$/, '') }) : '–'}
                 {cores > 0 && <span className={small}>{t('{n} echte Kerne', { n: cores })}</span>}
               </td>
               <td className="px-5 py-3 text-sm tabular-nums">
@@ -465,8 +465,8 @@ function JoinCommand({ known, onJoined }: { known: string[]; onJoined: () => voi
     api
       .post<{ token: string; installer_url: string; join_url?: string }>('/api/admin/nodes/join-token')
       .then((r) => setCmd({
-        fetch: `command -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null; }; curl -fsSLo nexoforge-install.sh ${r.installer_url}`,
-        join: `bash nexoforge-install.sh node --join ${r.join_url ?? `${location.origin}/api/join/${r.token}`}`,
+        fetch: `command -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null; }; curl -fsSLo nexora-install.sh ${r.installer_url}`,
+        join: `bash nexora-install.sh node --join ${r.join_url ?? `${location.origin}/api/join/${r.token}`}`,
       }))
       .catch((e) => setError(e.message))
   }, [])

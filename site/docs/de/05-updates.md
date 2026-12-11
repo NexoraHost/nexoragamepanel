@@ -13,7 +13,7 @@ Unter **Einstellungen → Updates** zeigt das Panel neue Versionen an. Ein Klick
 ## Auf dem Server
 
 ```bash
-nexoforge-update
+nexora-update
 ```
 
 aktualisiert alles, was auf diesem Server installiert ist (Panel und/oder Node).

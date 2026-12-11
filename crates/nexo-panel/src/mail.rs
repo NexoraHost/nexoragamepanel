@@ -178,6 +178,14 @@ async fn put_settings(AdminUser(admin): AdminUser, State(s): State<AppState>, Js
     if r.security == "none" && !r.username.trim().is_empty() && !local {
         return Err(bad("Mit Benutzername/Passwort bitte starttls oder tls wählen"));
     }
+    // Ohne Anmeldung nimmt kaum ein Mailserver Mails an – nur „keine Verschlüsselung“ (eigener
+    // Mailserver im Netz) kommt ohne aus.
+    if r.security != "none" && r.username.trim().is_empty() {
+        return Err(bad("Bitte den Benutzer eintragen – meist die volle E-Mail-Adresse des Postfachs"));
+    }
+    if matches!(r.port, 80 | 443 | 8080 | 8443) {
+        return Err(bad(WEB_PORT));
+    }
     // Neuer Server oder Benutzer: gespeichertes Passwort nicht weiterverwenden (es ginge sonst an den neuen Server).
     let old: Option<(String, String, bool)> =
         sqlx::query_as("SELECT host, username, password_enc IS NOT NULL FROM mail_settings WHERE tenant_id = $1").bind(s.tenant_id).fetch_optional(&s.db).await?;
@@ -210,6 +218,45 @@ async fn put_settings(AdminUser(admin): AdminUser, State(s): State<AppState>, Js
     Ok(StatusCode::NO_CONTENT)
 }
 
+const WEB_PORT: &str = "Dieser Port ist für Webseiten, nicht für E-Mail. Nimm Port 465 mit SSL/TLS oder Port 587 mit STARTTLS.";
+
+/// Fehler beim Versand in einfachen Worten – die technische Meldung des Mailservers versteht
+/// kaum jemand. Ergebnis: (einfache Erklärung, technische Meldung)
+fn explain(e: &anyhow::Error, cfg: &MailCfg) -> (String, String) {
+    use lettre::transport::smtp::Error as SmtpError;
+    let raw = format!("{e:#}");
+    let wrong_pair = match (cfg.port, cfg.security.as_str()) {
+        (465, "starttls") | (465, "none") => Some("Bei Port 465 bitte „SSL/TLS“ als Verschlüsselung wählen."),
+        (587, "tls") | (25, "tls") => Some("Bei Port 587 bitte „STARTTLS“ als Verschlüsselung wählen."),
+        (80 | 443 | 8080 | 8443, _) => Some(WEB_PORT),
+        _ => None,
+    };
+    let simple = if let Some(se) = e.downcast_ref::<SmtpError>() {
+        let code = se.status().map(|c| c.to_string()).unwrap_or_default();
+        let lower = raw.to_lowercase();
+        if code.starts_with("535") || code.starts_with("534") || code.starts_with("530") || lower.contains("authentication") {
+            "Benutzer oder Passwort stimmt nicht. Benutzer ist meist die volle E-Mail-Adresse des Postfachs, das Passwort ist das Passwort dieses Postfachs. Tipp: Probier die Daten im Webmail aus.".to_string()
+        } else if code.starts_with("553") || (code.starts_with("55") && (lower.contains("sender") || lower.contains("from"))) {
+            "Der Mailserver erlaubt diese Absender-Adresse nicht. Nimm als Absender dieselbe Adresse wie beim Benutzer.".to_string()
+        } else if code.starts_with("55") {
+            "Der Mailserver hat die E-Mail abgelehnt. Prüfe die Absender-Adresse (am besten dieselbe wie beim Benutzer) und die Adresse bei „Test an“.".to_string()
+        } else if se.is_transient() {
+            "Der Mailserver ist gerade beschäftigt oder hat dich vorübergehend gesperrt (zu viele Versuche?). Warte ein paar Minuten und teste dann noch einmal.".to_string()
+        } else if se.is_timeout() {
+            wrong_pair.map(str::to_string).unwrap_or_else(|| "Der Mailserver antwortet nicht. Prüfe den SMTP-Server und den Port (meist 465 mit SSL/TLS oder 587 mit STARTTLS).".to_string())
+        } else if se.is_tls() || se.is_response() {
+            wrong_pair.map(str::to_string).unwrap_or_else(|| "Port und Verschlüsselung passen nicht zusammen. Meist richtig: Port 465 mit SSL/TLS oder Port 587 mit STARTTLS.".to_string())
+        } else {
+            wrong_pair.map(str::to_string).unwrap_or_else(|| "Der Mailserver ist nicht erreichbar. Prüfe den Namen des SMTP-Servers und den Port.".to_string())
+        }
+    } else if raw.contains("Address") || raw.contains("address") {
+        "Eine E-Mail-Adresse ist ungültig. Prüfe die Absender-Adresse und die Adresse bei „Test an“.".to_string()
+    } else {
+        "Die E-Mail konnte nicht verschickt werden. Prüfe die Angaben.".to_string()
+    };
+    (simple, raw)
+}
+
 #[derive(Deserialize)]
 struct TestReq {
     to: String,
@@ -217,8 +264,20 @@ struct TestReq {
 
 async fn test(AdminUser(_): AdminUser, State(s): State<AppState>, Json(r): Json<TestReq>) -> ApiResult<Json<Value>> {
     let brand = brand(&s);
-    Ok(Json(match send(&s, r.to.trim(), &format!("Test-E-Mail von {brand}"), &format!("Hallo,\n\ndiese Test-E-Mail zeigt: Der E-Mail-Versand von {brand} funktioniert.\n")).await {
+    let Some(cfg) = config(&s).await else {
+        return Ok(Json(json!({ "ok": false, "error": "Erst speichern, dann testen.", "detail": "" })));
+    };
+    if r.to.trim().parse::<lettre::Address>().is_err() {
+        return Ok(Json(json!({ "ok": false, "error": "Bei „Test an“ bitte eine gültige E-Mail-Adresse eintragen.", "detail": "" })));
+    }
+    let subject = format!("Test-E-Mail von {brand}");
+    let text = format!("Hallo,\n\ndiese Test-E-Mail zeigt: Der E-Mail-Versand von {brand} funktioniert.\n");
+    Ok(Json(match send_with(&cfg, r.to.trim(), &subject, &text, Some(html(&s, &subject, &text))).await {
         Ok(()) => json!({ "ok": true }),
-        Err(e) => json!({ "ok": false, "error": format!("{e:#}") }),
+        Err(e) => {
+            tracing::warn!("Test-E-Mail an {} fehlgeschlagen: {e:#}", r.to.trim());
+            let (error, detail) = explain(&e, &cfg);
+            json!({ "ok": false, "error": error, "detail": detail })
+        }
     }))
 }

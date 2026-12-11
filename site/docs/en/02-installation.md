@@ -29,7 +29,7 @@ The installer sets up PostgreSQL, the panel, the Caddy web server and the update
 
 The panel then obtains a Let's Encrypt certificate automatically and is available at `https://your-domain`.
 
-Lost the code? Run `nexoforge-setup-code` as root.
+Lost the code? Run `nexora-setup-code` as root.
 
 ## Setup without a browser
 

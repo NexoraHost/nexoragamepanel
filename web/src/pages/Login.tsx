@@ -39,7 +39,7 @@ function CmsLoginLinks() {
   if (links.length === 0) return null
   return (
     <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
-      {links.map((l) => <a key={l.slug} href={`/seite/${l.slug}`} className="text-muted hover:text-accent">{l.title}</a>)}
+      {links.map((l) => <a key={l.slug} href={`/seite/${l.slug}`} className="text-muted hover:text-accent">{t(l.title)}</a>)}
     </div>
   )
 }

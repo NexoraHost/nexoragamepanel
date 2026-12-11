@@ -9,7 +9,7 @@
 #  Kunden-Datenbanken (MariaDB) auf einem Node nachträglich: im Panel unter Nodes → „Datenbank“
 #           (oder auf dem Node: bash …/install.sh mariadb --panel-ip <IP des Panels>)
 #  Update:  curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- update
-#           (nach der Installation kürzer: nexoforge-update – oder im Panel unter „Updates“)
+#           (nach der Installation kürzer: nexora-update – oder im Panel unter „Updates“)
 #
 #  Automatisch (ohne Browser, inkl. SSL-Zertifikat mit automatischer Erneuerung):
 #           … | bash -s -- panel --domain panel.example.com --email admin@example.com
@@ -50,20 +50,19 @@ while [ $# -gt 0 ]; do
 done
 
 # ---------------------------------------------------------------- Ausgabe ---
-if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'; else B='' G='' Y='' R='' C='' N=''; fi
+if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'; M=$'\033[1;95m'; else B='' G='' Y='' R='' C='' N='' M=''; fi
 step() { printf '\n%s==>%s %s%s%s\n' "$C" "$N" "$B" "$*" "$N"; }
 ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
 warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
 die()  { printf '\n%sFehler:%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
 
 banner() {
-  printf '%s\n' "${B}"
-  printf '   _   _                 _____                    \n'
-  printf '  | \\ | | _____  _____  |  ___|__  _ __ __ _  ___ \n'
-  printf '  |  \\| |/ _ \\ \\/ / _ \\ | |_ / _ \\| '\''__/ _` |/ _ \\\n'
-  printf '  | |\\  |  __/>  < (_) ||  _| (_) | | | (_| |  __/\n'
-  printf '  |_| \\_|\\___/_/\\_\\___/ |_|  \\___/|_|  \\__, |\\___|\n'
-  printf '                                       |___/      %s\n' "${N}"
+  printf '\n%s' "${B}"
+  printf '%s\n' '   _   _                                  '
+  printf '%s\n' '  | \ | |  ___  __  __  ___   _ __   __ _ '
+  printf '%s\n' '  |  \| | / _ \ \ \/ / / _ \ | '\''__| / _` |'
+  printf '%s\n' '  | |\  ||  __/  >  < | (_) || |   | (_| |'
+  printf '%s%s  GamePanel%s\n\n' '  |_| \_| \___| /_/\_\ \___/ |_|    \__,_|' "${M}" "${N}"
 }
 
 # --------------------------------------------------------------- Prüfungen ---
@@ -199,22 +198,24 @@ cleanup_license_leftovers() {
   install_update_cmd
 }
 
-# Kurzer Befehl „nexoforge-update“ auf jedem Server (Panel und Node): nutzt das signiert geladene
+# Kurzer Befehl „nexora-update“ auf jedem Server (Panel und Node): nutzt das signiert geladene
 # Installationsskript der installierten Version; ältere Installationen laden es vom Server.
 install_update_cmd() {
-  cat > /usr/local/sbin/nexoforge-update <<'EOF'
+  cat > /usr/local/sbin/nexora-update <<'EOF'
 #!/usr/bin/env bash
 # NexoraGamePanel auf diesem Server aktualisieren (Panel und/oder Node). Lädt nur signierte Releases,
-# laufende Gameserver laufen weiter.   Aufruf als root:  nexoforge-update
+# laufende Gameserver laufen weiter.   Aufruf als root:  nexora-update
 set -euo pipefail
-[ "$(id -u)" = 0 ] || { echo "Bitte als root ausführen (sudo nexoforge-update)." >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Bitte als root ausführen (sudo nexora-update)." >&2; exit 1; }
 for c in panel node; do
   s="/usr/local/lib/nexoforge/$c/current/install.sh"
   [ -r "$s" ] && exec bash "$s" update "$@"
 done
 curl -fsSL https://github.com/nexorahost/nexoragamepanel/releases/latest/download/install.sh | bash -s -- update "$@"
 EOF
-  chmod 0755 /usr/local/sbin/nexoforge-update
+  chmod 0755 /usr/local/sbin/nexora-update
+  # Alter Name aus früheren Versionen funktioniert weiter
+  ln -sfn nexora-update /usr/local/sbin/nexoforge-update
 }
 
 # Root-Helfer für „Update“ im Panel: Das Panel (ohne Rechte) legt nur eine Anfrage-Datei ab,
@@ -373,13 +374,14 @@ PathChanged=$PANEL_STATE/state/domain.json
 [Install]
 WantedBy=multi-user.target
 EOF
-  cat > /usr/local/sbin/nexoforge-setup-code <<EOF
+  cat > /usr/local/sbin/nexora-setup-code <<EOF
 #!/usr/bin/env bash
 # Neuen Einrichtungscode für den Web-Assistenten erzeugen (alter Code wird ungültig).
 set -a; . $ETC/panel.env; set +a
 exec runuser -u nexoforge-panel -- $BIN/nexo-panel setup-code
 EOF
-  chmod 0750 /usr/local/sbin/nexoforge-setup-code
+  chmod 0750 /usr/local/sbin/nexora-setup-code
+  ln -sfn nexora-setup-code /usr/local/sbin/nexoforge-setup-code
   systemctl daemon-reload
   systemctl enable nexoforge-panel >/dev/null 2>&1
   systemctl restart nexoforge-panel
@@ -423,19 +425,19 @@ EOF
     wait_for "Panel mit Domain $DOMAIN gestartet" curl -fsS http://127.0.0.1:8080/api/health
     [ "$NO_HTTPS" = 0 ] && check_ssl "$DOMAIN"
     printf '\n%s%s Panel ist eingerichtet!%s\n\n' "$G" "$B" "$N"
-    PANEL_SUMMARY="$(printf '  Panel:     https://%s\n  Benutzer:  admin\n  Passwort:  %s%s%s   ← jetzt notieren\n  Updates:   im Panel unter „Updates“ oder hier per  nexoforge-update\n' "$DOMAIN" "$B" "$pw" "$N")"
+    PANEL_SUMMARY="$(printf '  Panel:     https://%s\n  Benutzer:  admin\n  Passwort:  %s%s%s   ← jetzt notieren\n  Updates:   im Panel unter „Updates“ oder hier per  nexora-update\n' "$DOMAIN" "$B" "$pw" "$N")"
     printf '%s\n\n' "$PANEL_SUMMARY"
     return
   fi
 
-  local code ip; code="$(/usr/local/sbin/nexoforge-setup-code 2>/dev/null | tail -1)"; ip="$(public_ipv4)"
+  local code ip; code="$(/usr/local/sbin/nexora-setup-code 2>/dev/null | tail -1)"; ip="$(public_ipv4)"
   local url="http://$ip/"; [ "$NO_HTTPS" = 1 ] && url="http://127.0.0.1:8080/ (nur lokal, z. B. per SSH-Tunnel)"
   printf '\n%s%s Panel ist installiert!%s Richte es jetzt im Browser ein:\n\n' "$G" "$B" "$N"
   printf '  Adresse:            %s%s%s\n' "$B" "$url" "$N"
   printf '  Einrichtungscode:   %s%s%s\n\n' "$B" "$code" "$N"
   printf '  Du brauchst: eine Domain (A-Eintrag auf %s).\n' "$ip"
-  printf '  Neuer Code (falls nötig):  nexoforge-setup-code\n'
-  printf '  Updates später:            nexoforge-update\n\n'
+  printf '  Neuer Code (falls nötig):  nexora-setup-code\n'
+  printf '  Updates später:            nexora-update\n\n'
 }
 
 # --------------------------------------------------------- Kunden-Datenbanken ---
@@ -764,7 +766,7 @@ update() {
   [ "$found" = 1 ] || die "Keine NexoraGamePanel-Installation gefunden."
   # Ältere Installationen bekommen den Helfer für Updates per Knopfdruck nachgerüstet.
   if [ -L "$PREFIX/panel/current" ] && [ ! -f /etc/systemd/system/nexoforge-update.path ]; then setup_updater; fi
-  ok "Fertig – NexoraGamePanel ist auf Version $RELEASE_VERSION (nächstes Mal einfach: nexoforge-update)"
+  ok "Fertig – NexoraGamePanel ist auf Version $RELEASE_VERSION (nächstes Mal einfach: nexora-update)"
 }
 
 case "$MODE" in

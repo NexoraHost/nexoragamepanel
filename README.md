@@ -39,7 +39,7 @@ Add a node with the command shown in the panel under **Nodes → Add node**. Det
 
 ## Updates
 
-In the panel under **Settings → Updates**, or as root on a server: `nexoforge-update`. Releases are signed with Ed25519; the installer verifies the signature and checksums before installing. See the [changelog](https://nexoragamepanel.com/docs/en/changelog.html).
+In the panel under **Settings → Updates**, or as root on a server: `nexora-update`. Releases are signed with Ed25519; the installer verifies the signature and checksums before installing. See the [changelog](https://nexoragamepanel.com/docs/en/changelog.html).
 
 ## Contributing
 

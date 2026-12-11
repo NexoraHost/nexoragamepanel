@@ -828,6 +828,7 @@ export const en_extra: Record<string, string> = {
   "Erzwingen": "Force stop",
   "Graphit (Standard)": "Graphite (default)",
   // Beispielinhalte der öffentlichen Demo (Startseite, Anmeldung)
+  'Projektseite': "Project website",
   'Willkommen in der Demo': "Welcome to the demo",
   'So sieht NexoraGamePanel für deine Kunden aus. Die Startseite baust du im Design-Studio aus Bausteinen – Banner, Texte, Kacheln, Hinweise, Videos und FAQ.': "This is what NexoraGamePanel looks like for your customers. You build the home page in the design studio from blocks – banners, text, tiles, notices, videos and FAQ.",
   'Konsole & Dateien': "Console & files",

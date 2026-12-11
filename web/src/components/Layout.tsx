@@ -23,6 +23,12 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   mail: Mail, headphones: Headphones, 'credit-card': CreditCard, 'file-text': FileText, users: Users, megaphone: Megaphone, server: Server,
   gamepad: Gamepad2,
 }
+/** Verständliche Namen der Symbole für die Auswahl im Design-Studio */
+export const NAV_ICON_LABELS: Record<string, string> = {
+  link: 'Link', 'life-buoy': 'Hilfe', 'message-circle': 'Chat / Discord', 'shopping-cart': 'Shop', 'book-open': 'Anleitung / Doku', globe: 'Webseite',
+  mail: 'E-Mail', headphones: 'Support', 'credit-card': 'Bezahlen', 'file-text': 'Dokument', users: 'Community', megaphone: 'Neuigkeiten', server: 'Server',
+  gamepad: 'Spiele',
+}
 
 /**
  * Logo des Betreibers: passend zur Variante (eigenes Logo für hell), in der eingestellten Höhe.
@@ -65,7 +71,7 @@ export function BrandFooter({ className }: { className?: string }) {
     <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted', className)}>
       {links.map((l) => (
         <a key={l.label + l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
-          {l.label}
+          {t(l.label)}
         </a>
       ))}
       {(branding?.powered_by ?? true) && (
@@ -249,14 +255,14 @@ export function Layout() {
   type NavLinkCfg = NonNullable<typeof s>['nav_links'][number]
   const cmsLink = (p: CmsNav, top: boolean) => {
     const Icon = CMS_ICONS[p.icon] ?? FileText
-    return <NavItem key={p.slug} top={top} to={`/seite/${p.slug}`} icon={<Icon className={icon} />} label={p.title} />
+    return <NavItem key={p.slug} top={top} to={`/seite/${p.slug}`} icon={<Icon className={icon} />} label={t(p.title)} />
   }
   const customLink = (l: NavLinkCfg, top: boolean) => {
     const Icon = NAV_ICONS[l.icon] ?? LinkIcon
     return (
       <a key={l.label + l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={itemCls(false, top)}>
         <Icon className={icon} />
-        {l.label}
+        {t(l.label)}
       </a>
     )
   }

@@ -269,11 +269,8 @@ async fn admin(State(s): State<AppState>, headers: HeaderMap, Json(req): Json<Ad
         .bind(hash)
         .execute(&s.db)
         .await?;
-    // Neue Panels: Zwei-Faktor-Anmeldung für Admins von Anfang an Pflicht (abschaltbar unter Einstellungen → Sicherheit & Datenschutz).
-    sqlx::query("INSERT INTO panel_settings (tenant_id, require_2fa_admin) VALUES ($1, true) ON CONFLICT (tenant_id) DO UPDATE SET require_2fa_admin = true")
-        .bind(s.tenant_id)
-        .execute(&s.db)
-        .await?;
+    // Zwei-Faktor-Anmeldung ist freiwillig: einrichten unter „Mein Konto“, zur Pflicht für alle
+    // Admins machen unter Einstellungen → Sicherheit & Datenschutz.
     s.audit(Some(id), None, "setup.admin", json!({ "username": username })).await;
     Ok(Json(json!({ "ok": true })))
 }

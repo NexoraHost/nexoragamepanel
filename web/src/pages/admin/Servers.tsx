@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useSearchParams } from 'react-router'
 import { ArrowRightLeft, Boxes, Lock, Plus, Search, SlidersHorizontal, Trash2, Unlock, X } from 'lucide-react'
 import { api } from '../../api'
-import { Alert, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table } from '../../components/ui'
+import { Alert, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Table, cx } from '../../components/ui'
 import { CPU_BADGE, CPU_CLASSES, CPU_LABEL, type CpuClass, type CpuSettings } from './cpu'
 import { GameIcon } from '../../components/GameIcon'
 import { t } from '../../i18n'
@@ -98,10 +98,11 @@ function EditForm({ row, onDone }: { row: Row; onDone: () => void }) {
         <Field label={t('CPU (%)')} hint={t('100 = 1 Kern, 0 = unbegrenzt (nur wenn erlaubt)')}><Input type="number" min={0} value={f.cpu_percent} onChange={num('cpu_percent')} required /></Field>
         <Field label={t('Speicher (MB)')} hint={t('0 = unbegrenzt')}><Input type="number" min={0} value={f.disk_mb} onChange={num('disk_mb')} required /></Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={cx('grid gap-4', (row.backup_size_mb ?? 0) > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
         <Field label={t('Backups')} hint={t('Anzahl im Paket')}><Input type="number" min={0} max={1000} value={f.backup_limit} onChange={num('backup_limit')} required /></Field>
         <Field label={t('Datenbanken')} hint={t('Anzahl im Paket')}><Input type="number" min={0} max={1000} value={f.database_limit} onChange={num('database_limit')} required /></Field>
-        <Field label={t('Backup-Speicher (MB)')} hint={t('alle Backups zusammen, 0 = unbegrenzt')}><Input type="number" min={0} value={f.backup_size_mb} onChange={num('backup_size_mb')} required /></Field>
+        {/* Backups werden über die Anzahl begrenzt. Eine alte Speichergrenze bleibt nur sichtbar, damit man sie auf 0 setzen kann. */}
+        {(row.backup_size_mb ?? 0) > 0 && <Field label={t('Backup-Speicher (MB)')} hint={t('Ältere Einstellung – 0 = nur die Anzahl zählt')}><Input type="number" min={0} value={f.backup_size_mb} onChange={num('backup_size_mb')} required /></Field>}
       </div>
       <Field label={t('Unterserver erlaubt')} hint={t('Der Kunde darf sein Paket selbst auf so viele weitere Server aufteilen (0 = aus)')}>
         <Input type="number" min={0} max={50} value={f.split_limit} onChange={num('split_limit')} required />
@@ -189,7 +190,6 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         <Field label={t('Zusätzliche Ports (gebucht)')} hint={t('Ohne die Ports, die das Spiel selbst braucht – die vergibt das Panel automatisch.')}><Input type="number" min={0} max={20} value={f.additional_ports} onChange={(e) => setF({ ...f, additional_ports: +e.target.value })} /></Field>
         <Field label={t('Backups')} hint={t('Anzahl im Paket')}><Input type="number" min={0} max={1000} value={f.backup_limit} onChange={(e) => setF({ ...f, backup_limit: +e.target.value })} /></Field>
         <Field label={t('Datenbanken')} hint={t('Anzahl im Paket')}><Input type="number" min={0} max={1000} value={f.database_limit} onChange={(e) => setF({ ...f, database_limit: +e.target.value })} /></Field>
-        <Field label={t('Backup-Speicher (MB)')} hint={t('0 = unbegrenzt')}><Input type="number" min={0} value={f.backup_size_mb} onChange={(e) => setF({ ...f, backup_size_mb: +e.target.value })} /></Field>
         <Field label={t('Unterserver erlaubt')} hint={t('Kunde darf das Paket aufteilen (0 = aus)')}><Input type="number" min={0} max={50} value={f.split_limit} onChange={(e) => setF({ ...f, split_limit: +e.target.value })} /></Field>
         <Field label={t('RAM (MB)')}><Input type="number" min={128} value={f.memory_mb} onChange={(e) => setF({ ...f, memory_mb: +e.target.value })} /></Field>
         <Field label={t('CPU (%)')} hint={t('100 = 1 Kern, 0 = unbegrenzt (nur wenn erlaubt)')}><Input type="number" min={0} value={f.cpu_percent} onChange={(e) => setF({ ...f, cpu_percent: +e.target.value })} /></Field>
