@@ -39,6 +39,9 @@ use crate::error::{bad, ApiResult};
 use nexo_common::template::Template;
 use std::collections::BTreeMap;
 
+/// Interne Variable des Auto-Update-Schalters (siehe `servers::set_auto_update`).
+const AUTO_UPDATE: &str = "AUTO_UPDATE";
+
 /// Zeichen, mit denen sich in einer Shell Befehle anhängen, umleiten oder einschleusen lassen.
 const SHELL_META: &[char] = &[';', '&', '|', '`', '$', '<', '>', '\\', '"', '\'', '\n', '\r'];
 
@@ -66,7 +69,14 @@ pub fn validate_variables(t: &Template, input: &BTreeMap<String, String>, admin:
 /// einzelne Werte ändern (z. B. nur die Steam-Zugangsdaten).
 pub fn check_changes(t: &Template, input: &BTreeMap<String, String>, admin: bool) -> ApiResult<()> {
     for (k, v) in input {
-        let var = t.variables.iter().find(|x| &x.env == k).ok_or_else(|| bad(format!("unbekannte Variable {k}")))?;
+        let Some(var) = t.variables.iter().find(|x| &x.env == k) else {
+            // Vom Panel selbst gesetzt (Schalter „Beim Start automatisch aktualisieren“), auch wenn das
+            // Gem die Variable nicht kennt. Steht dann im Gesamtstand und darf die Prüfung nicht sperren.
+            if k == AUTO_UPDATE && matches!(v.as_str(), "0" | "1") {
+                continue;
+            }
+            return Err(bad(format!("unbekannte Variable {k}")));
+        };
         if !admin && !var.customer_editable() {
             return Err(bad(format!("{} darf nicht geändert werden", var.name)));
         }
@@ -209,6 +219,23 @@ mod tests {
         }
         // Admins (und Admin-API-Schlüssel) dürfen weiterhin alles setzen.
         assert!(validate_variables(&t, &one("x.jar --opt=$X"), true).is_ok());
+    }
+
+    #[test]
+    fn auto_update_switch_does_not_block_variables() {
+        let t: Template = serde_json::from_value(serde_json::json!({
+            "format": "nexoforge/v1", "name": "t", "startup": "java -jar {{JAR}}", "images": [], "stop": { "type": "command", "value": "stop" },
+            "variables": [{ "name": "Jar", "env": "JAR", "default": "server.jar", "user_viewable": true, "user_editable": true, "rules": ["required", "string"] }]
+        }))
+        .unwrap();
+        // Gesamtstand nach dem Umschalten von Auto-Update, Gem kennt AUTO_UPDATE nicht.
+        let env = BTreeMap::from([("JAR".to_string(), "paper.jar".to_string()), ("AUTO_UPDATE".to_string(), "0".to_string())]);
+        let out = validate_variables(&t, &env, true).unwrap();
+        assert_eq!(out["AUTO_UPDATE"], "0", "Schalterstellung bleibt erhalten");
+        assert!(check_changes(&t, &BTreeMap::from([("AUTO_UPDATE".to_string(), "1".to_string())]), false).is_ok());
+        // Nur 0/1, und andere unbekannte Variablen bleiben verboten.
+        assert!(check_changes(&t, &BTreeMap::from([("AUTO_UPDATE".to_string(), "1; id".to_string())]), false).is_err());
+        assert!(check_changes(&t, &BTreeMap::from([("FOO".to_string(), "1".to_string())]), true).is_err());
     }
 
     #[test]
