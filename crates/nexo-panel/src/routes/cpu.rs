@@ -108,6 +108,13 @@ pub fn class_of(mhz: i32, fixed: Option<&str>, cfg: &CpuSettings) -> &'static st
     }
 }
 
+/// Klasse des Nodes `node` (fest gesetzt oder nach Takt).
+pub async fn node_class(s: &AppState, node: Uuid, cfg: &CpuSettings) -> ApiResult<&'static str> {
+    let (mhz, fixed): (i32, Option<String>) =
+        sqlx::query_as("SELECT cpu_mhz, cpu_class FROM nodes WHERE id = $1 AND tenant_id = $2").bind(node).bind(s.tenant_id).fetch_optional(&s.db).await?.ok_or(ApiError::NotFound)?;
+    Ok(class_of(mhz, fixed.as_deref(), cfg))
+}
+
 pub fn label(class: &str) -> &'static str {
     match class {
         "performance" => "Performance",

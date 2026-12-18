@@ -11,6 +11,7 @@ type Job = { state: 'running' | 'ok' | 'failed'; step: string; error: string | n
 /** Server auf einen anderen Node umziehen (mit Fortschritt). */
 export function TransferForm({ serverId, currentNode, memoryMb, onDone }: { serverId: string; currentNode: string; memoryMb: number; onDone: () => void }) {
   const [nodes, setNodes] = useState<NodeInfo[] | null>(null)
+  const [allNodes, setAllNodes] = useState<NodeInfo[]>([])
   const [target, setTarget] = useState('')
   const [mode, setMode] = useState<'class' | 'node'>('node')
   const [cls, setCls] = useState<CpuClass | ''>('')
@@ -19,7 +20,7 @@ export function TransferForm({ serverId, currentNode, memoryMb, onDone }: { serv
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get<NodeInfo[]>('/api/admin/nodes?live=0').then((n) => setNodes(n.filter((x) => x.name !== currentNode && !x.maintenance))).catch((e) => setError(e.message))
+    api.get<NodeInfo[]>('/api/admin/nodes?live=0').then((n) => { setAllNodes(n.filter((x) => !x.maintenance || x.name === currentNode)); setNodes(n.filter((x) => x.name !== currentNode && !x.maintenance)) }).catch((e) => setError(e.message))
     api.get<Job>(`/api/admin/servers/${serverId}/transfer`).then((j) => j?.state === 'running' && setJob(j)).catch(() => {})
     api.get<{ settings: { enabled: boolean } }>('/api/admin/settings/cpu').then((c) => { setClasses(c.settings.enabled); if (c.settings.enabled) setMode('class') }).catch(() => {})
   }, [serverId, currentNode])
@@ -33,7 +34,9 @@ export function TransferForm({ serverId, currentNode, memoryMb, onDone }: { serv
   async function start() {
     setError('')
     try {
-      const r = await api.post<{ from: string; to: string }>(`/api/admin/servers/${serverId}/transfer`, mode === 'class' ? { cpu_class: cls } : { node_id: target })
+      const r = await api.post<{ from: string; to: string; moved?: boolean }>(`/api/admin/servers/${serverId}/transfer`, mode === 'class' ? { cpu_class: cls } : { node_id: target })
+      // Node gehört schon zur Klasse: nur umgebucht, kein Umzug.
+      if (r.moved === false) { setJob({ state: 'ok', step: 'CPU-Klasse umgestellt – der Node gehört schon zu dieser Klasse', error: null, from: r.from, to: r.to }); onDone(); return }
       setJob({ state: 'running', step: 'Vorbereiten', error: null, from: r.from, to: r.to })
     } catch (e) {
       setError((e as Error).message)
@@ -70,7 +73,8 @@ export function TransferForm({ serverId, currentNode, memoryMb, onDone }: { serv
           <Select value={cls} onChange={(e) => setCls(e.target.value as CpuClass)}>
             <option value="">{t('bitte wählen')}</option>
             {CPU_CLASSES.map((c) => {
-              const n = nodes.filter((x) => x.cpu?.class === c).length
+              // Der aktuelle Node zählt mit: gehört er zur Klasse, wird nur umgebucht.
+              const n = allNodes.filter((x) => x.cpu?.class === c).length
               return <option key={c} value={c} disabled={n === 0}>{CPU_LABEL[c]}{` – ${n === 1 ? t('1 Node') : t('{n} Nodes', { n })}`}</option>
             })}
           </Select>

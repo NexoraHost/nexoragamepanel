@@ -61,7 +61,9 @@ Mit **Test Connection** prüfen.
 - **Startparameter:** konfigurierbare Option oder Eigenes Feld mit Namen `env:NAME`, z. B.
   `env:MINECRAFT_VERSION|Minecraft-Version`.
 
-Bei einem Up-/Downgrade wirken neue Ressourcen im Panel sofort, ohne Neustart.
+Bei einem Up-/Downgrade wirken neue Ressourcen im Panel sofort, ohne Neustart. Wird eine andere
+CPU-Klasse gebucht, zieht das Panel den Server mit dem neuen Paket auf einen Node dieser Klasse um
+(kurzer Stopp, die Adresse ändert sich, der Kunde wird benachrichtigt).
 
 ## Was passiert wann?
 
@@ -69,7 +71,7 @@ Bei einem Up-/Downgrade wirken neue Ressourcen im Panel sofort, ohne Neustart.
 |---|---|
 | Erstellen | Kunde (Kennung `whmcs-client-<ID>`) und Server (Kennung `whmcs-service-<ID>`) anlegen. Gibt es den Kunden schon mit gleicher E-Mail, wird er verwendet. Liegt der Server im Papierkorb, wird er zurückgeholt. |
 | Sperren / Entsperren | Server sperren (stoppt sofort) / freigeben – Unterserver mit |
-| Paket ändern | RAM, CPU, Speicher, Backups, Datenbanken, Unterserver anpassen. Bei aufgeteilten Servern gilt das als Gesamtpaket – der Hauptserver bekommt, was die Unterserver nicht nutzen. |
+| Paket ändern | RAM, CPU, Speicher, Backups, Datenbanken, Unterserver anpassen; andere CPU-Klasse → Umzug auf einen Node dieser Klasse. Bei aufgeteilten Servern gilt das als Gesamtpaket – der Hauptserver bekommt, was die Unterserver nicht nutzen. |
 | Kündigen | Server samt Unterservern löschen → Papierkorb des Panels (oder sofort endgültig, siehe oben) |
 | „Zum Panel“ | Login-Link ohne Passwort (einmal gültig, 60 Sekunden) direkt auf den Server |
 

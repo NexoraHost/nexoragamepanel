@@ -57,42 +57,85 @@ async fn start(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id):
         .fetch_optional(&s.db)
         .await?
         .ok_or(ApiError::NotFound)?;
-    let (ports_needed,): (i64,) = sqlx::query_as("SELECT count(*) FROM allocations WHERE server_id = $1").bind(id).fetch_one(&s.db).await?;
-    let ports_needed = ports_needed.max(1);
-    let placement = crate::routes::capacity::settings(&s).await?;
     let class = crate::routes::cpu::parse_class(r.cpu_class.as_deref())?;
     let target = match (r.node_id, class) {
         (Some(n), _) => n,
-        (None, Some(c)) => {
-            // Genau diese Klasse (kein Ausweichen) – der beste Node nach denselben Regeln wie beim Anlegen.
-            let mut cfg = crate::routes::cpu::settings(&s).await?;
-            if !cfg.enabled {
-                return Err(bad("CPU-Klassen sind ausgeschaltet – bitte einen Ziel-Node angeben"));
+        (None, Some(c)) => match pick_for_class(&s, &row, c, None).await? {
+            Some(n) => n,
+            None => {
+                // Liegt schon auf einem Node dieser Klasse: nur die gebuchte Klasse umstellen.
+                set_class(&s, id, c, admin.id).await?;
+                let here = node_name(&s, row.node_id).await?;
+                return Ok((StatusCode::OK, Json(json!({ "from": here, "to": here, "moved": false, "cpu_class": c }))));
             }
-            cfg.upgrade = false;
-            crate::routes::ports::ensure_for(&s, ports_needed).await;
-            crate::routes::cpu::pick_node_except(&s, row.memory_mb, row.cpu_percent as i64, ports_needed, Some(c), &cfg, &placement, Some(row.node_id)).await?
-        }
+        },
         (None, None) => return Err(bad("node_id oder cpu_class angeben")),
     };
+    let (from, to) = begin(&s, row, target, class, None, admin.id).await?;
+    Ok((StatusCode::ACCEPTED, Json(json!({ "from": from, "to": to, "moved": true }))))
+}
+
+/// Neue Paketwerte, die beim Umzug gleich mitgesetzt werden (RAM, CPU, Platte).
+#[derive(Clone, Copy)]
+pub struct NewLimits {
+    pub memory_mb: i64,
+    pub cpu_percent: i32,
+    pub disk_mb: i64,
+}
+
+/// Gebuchte CPU-Klasse ohne Umzug umstellen (Server liegt schon auf einem Node dieser Klasse).
+pub async fn set_class(s: &AppState, id: Uuid, class: &str, actor: Uuid) -> ApiResult<()> {
+    sqlx::query("UPDATE servers SET cpu_class = $2 WHERE id = $1").bind(id).bind(class).execute(&s.db).await?;
+    s.audit(Some(actor), Some(id), "server.cpu_class", json!({ "cpu_class": class, "moved": false })).await;
+    Ok(())
+}
+
+/// Ziel-Node für einen Wechsel in die CPU-Klasse `class`. `None` = der aktuelle Node gehört schon
+/// zu dieser Klasse (kein Umzug nötig). Geprüft wird mit den neuen Paketwerten, falls angegeben.
+pub async fn pick_for_class(s: &AppState, row: &ServerRow, class: &'static str, limits: Option<NewLimits>) -> ApiResult<Option<Uuid>> {
+    let mut cfg = crate::routes::cpu::settings(s).await?;
+    if !cfg.enabled {
+        return Err(bad("CPU-Klassen sind ausgeschaltet – bitte einen Ziel-Node angeben"));
+    }
+    if crate::routes::cpu::node_class(s, row.node_id, &cfg).await? == class {
+        return Ok(None);
+    }
+    let (ports_needed,): (i64,) = sqlx::query_as("SELECT count(*) FROM allocations WHERE server_id = $1").bind(row.id).fetch_one(&s.db).await?;
+    let ports_needed = ports_needed.max(1);
+    let placement = crate::routes::capacity::settings(s).await?;
+    let (mem, cpu) = limits.map_or((row.memory_mb, row.cpu_percent), |l| (l.memory_mb, l.cpu_percent));
+    // Genau diese Klasse (kein Ausweichen) – der beste Node nach denselben Regeln wie beim Anlegen.
+    cfg.upgrade = false;
+    crate::routes::ports::ensure_for(s, ports_needed).await;
+    Ok(Some(crate::routes::cpu::pick_node_except(s, mem, cpu as i64, ports_needed, Some(class), &cfg, &placement, Some(row.node_id)).await?))
+}
+
+/// Umzug starten (läuft im Hintergrund). Mit `class` wird die gebuchte Klasse, mit `limits` das
+/// Paket beim Umschalten mit umgestellt – schlägt der Umzug fehl, bleibt beides beim Alten.
+pub async fn begin(s: &AppState, row: ServerRow, target: Uuid, class: Option<&'static str>, limits: Option<NewLimits>, actor: Uuid) -> ApiResult<(String, String)> {
+    let id = row.id;
     if row.node_id == target {
         return Err(bad("Der Server liegt schon auf diesem Node"));
     }
-    let (from, to) = (node_name(&s, row.node_id).await?, node_name(&s, target).await?);
+    let (ports_needed,): (i64,) = sqlx::query_as("SELECT count(*) FROM allocations WHERE server_id = $1").bind(id).fetch_one(&s.db).await?;
+    let ports_needed = ports_needed.max(1);
+    let placement = crate::routes::capacity::settings(s).await?;
+    let (from, to) = (node_name(s, row.node_id).await?, node_name(s, target).await?);
+    let (mem, cpu) = limits.map_or((row.memory_mb, row.cpu_percent), |l| (l.memory_mb, l.cpu_percent));
     // Vorab alles prüfen, was beim Anlegen auch geprüft wird (RAM, CPU, Ports, Last, Wartung).
-    crate::routes::ports::ensure_for(&s, ports_needed).await;
-    let problems = crate::routes::cpu::node_problems(&s, target, row.memory_mb, row.cpu_percent as i64, ports_needed, &placement).await?;
+    crate::routes::ports::ensure_for(s, ports_needed).await;
+    let problems = crate::routes::cpu::node_problems(s, target, mem, cpu as i64, ports_needed, &placement).await?;
     if !problems.is_empty() {
         return Err(ApiError::Conflict(format!("{to} passt nicht: {}", problems.join(", "))));
     }
     s.node(target).await?.get::<Value>("/api/system").await.map_err(|_| ApiError::Conflict(format!("{to} ist nicht erreichbar")))?;
-    if crate::jobs::running(&s, "transfer", Some(id)).await {
+    if crate::jobs::running(s, "transfer", Some(id)).await {
         return Err(ApiError::Conflict("Dieser Server wird gerade umgezogen".into()));
     }
-    let job = crate::jobs::create(&s, "transfer", Some(id), "Vorbereiten", json!({ "from": from, "to": to, "source": row.node_id, "target": target, "cpu_class": class })).await?;
-    let (s2, actor) = (s.clone(), admin.id);
+    let job = crate::jobs::create(s, "transfer", Some(id), "Vorbereiten", json!({ "from": from, "to": to, "source": row.node_id, "target": target, "cpu_class": class })).await?;
+    let s2 = s.clone();
     tokio::spawn(async move {
-        let res = run(&s2, &row, target, job).await;
+        let res = run(&s2, &row, target, job, class, limits).await;
         let error = res.as_ref().err().map(|e| e.to_string());
         crate::jobs::finish(&s2, job, match &error {
             None => Ok("Fertig"),
@@ -100,9 +143,6 @@ async fn start(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id):
         })
         .await;
         if error.is_none() {
-            if let Some(c) = class {
-                let _ = sqlx::query("UPDATE servers SET cpu_class = $2 WHERE id = $1").bind(row.id).bind(c).execute(&s2.db).await;
-            }
             let address = address_of(&s2, row.id).await.unwrap_or_default();
             crate::webhooks::emit_server(&s2, "server.transferred", row.id, json!({ "from_node": row.node_id, "to_node": target, "address": address, "cpu_class": class })).await;
             // Kunden informieren: die Adresse hat sich geändert.
@@ -112,9 +152,9 @@ async fn start(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id):
             crate::jobs::step(&s2, job, "Abgebrochen – Server bleibt auf dem alten Node").await;
             crate::notify::admin_event(&s2, crate::notify::Event::TransferFailed, Some(row.id), &[("server", row.name.as_str()), ("error", e.as_str())]).await;
         }
-        s2.audit(Some(actor), Some(row.id), "server.transfer", json!({ "from": row.node_id, "to": target, "ok": res.is_ok(), "error": error })).await;
+        s2.audit(Some(actor), Some(row.id), "server.transfer", json!({ "from": row.node_id, "to": target, "ok": res.is_ok(), "error": error, "cpu_class": class })).await;
     });
-    Ok((StatusCode::ACCEPTED, Json(json!({ "from": from, "to": to }))))
+    Ok((from, to))
 }
 
 /// Öffentliche Adresse eines Servers (IP des Nodes, wenn auf 0.0.0.0 vergeben).
@@ -163,7 +203,7 @@ async fn copy_archive(src: &crate::node_client::NodeClient, dst: &crate::node_cl
     Ok(())
 }
 
-async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid) -> anyhow::Result<()> {
+async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid, class: Option<&'static str>, limits: Option<NewLimits>) -> anyhow::Result<()> {
     let id = row.id;
     let src = s.node(row.node_id).await.map_err(|e| anyhow::anyhow!("{e}"))?;
     let dst = s.node(target).await.map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -217,7 +257,10 @@ async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid) -> anyhow::
             "/api/servers",
             &json!({
                 "id": id, "name": row.name, "template": tpl.0, "image": row.image, "env": row.env,
-                "limits": live["limits"],
+                "limits": match limits {
+                    Some(l) => json!({ "memory_mb": l.memory_mb, "cpu_percent": l.cpu_percent, "disk_mb": l.disk_mb }),
+                    None => live["limits"].clone(),
+                },
                 "allocation": { "ip": ip, "port": port, "additional_ports": ports[1..].iter().map(|p| p.2).collect::<Vec<_>>() },
                 "install": false, "installed": true, "auto_update": auto_update,
                 "sleep": crate::routes::sleep::node_spec(set, template.as_ref(), sleep_enabled, *port),
@@ -270,6 +313,13 @@ async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid) -> anyhow::
     sqlx::query("UPDATE allocations SET server_id = NULL, is_primary = false WHERE server_id = $1 AND node_id = $2").bind(id).bind(row.node_id).execute(&mut *tx).await?;
     sqlx::query("UPDATE allocations SET is_primary = (id = $2) WHERE server_id = $1").bind(id).bind(ports[0].0).execute(&mut *tx).await?;
     sqlx::query("UPDATE servers SET node_id = $2 WHERE id = $1").bind(id).bind(target).execute(&mut *tx).await?;
+    // Gebuchte Klasse und neues Paket gelten ab hier – zusammen mit dem Umschalten.
+    if let Some(c) = class {
+        sqlx::query("UPDATE servers SET cpu_class = $2 WHERE id = $1").bind(id).bind(c).execute(&mut *tx).await?;
+    }
+    if let Some(l) = limits {
+        sqlx::query("UPDATE servers SET memory_mb = $2, cpu_percent = $3, disk_mb = $4 WHERE id = $1").bind(id).bind(l.memory_mb).bind(l.cpu_percent).bind(l.disk_mb).execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     crate::jobs::merge(s, job, json!({ "switched": true })).await;
     let _ = dst.delete(&format!("/api/servers/{id}/backups/{bid}")).await;

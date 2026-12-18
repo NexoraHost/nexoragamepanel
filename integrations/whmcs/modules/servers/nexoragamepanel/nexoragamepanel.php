@@ -248,7 +248,7 @@ function nexoragamepanel_ChangePackage(array $params)
 {
     try {
         $server = nexoragamepanel_requireServer($params);
-        nexoragamepanel_api($params, 'PATCH', '/api/admin/servers/' . $server['id'], [
+        $body = [
             'memory_mb' => (int) nexoragamepanel_option($params, 'memory_mb'),
             'cpu_percent' => (int) nexoragamepanel_option($params, 'cpu_percent'),
             'disk_mb' => (int) nexoragamepanel_option($params, 'disk_mb'),
@@ -256,7 +256,13 @@ function nexoragamepanel_ChangePackage(array $params)
             'database_limit' => (int) nexoragamepanel_option($params, 'database_limit'),
             'split_limit' => (int) nexoragamepanel_option($params, 'split_limit'),
             'additional_ports' => (int) nexoragamepanel_option($params, 'additional_ports'),
-        ]);
+        ];
+        // Andere CPU-Klasse gebucht: das Panel zieht den Server mit dem neuen Paket um.
+        $cpuClass = nexoragamepanel_option($params, 'cpu_class');
+        if ($cpuClass !== '') {
+            $body['cpu_class'] = $cpuClass;
+        }
+        nexoragamepanel_api($params, 'PATCH', '/api/admin/servers/' . $server['id'], $body);
         return 'success';
     } catch (Exception $e) {
         return $e->getMessage();

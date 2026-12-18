@@ -217,6 +217,7 @@ export const en_admin1: Record<string, string> = {
   'Vorbereiten': 'Preparing',
   'Fertig': 'Done',
   'Abgebrochen – Server bleibt auf dem alten Node': 'Aborted – server stays on the old node',
+  'CPU-Klasse umgestellt – der Node gehört schon zu dieser Klasse': 'CPU class changed – the node already belongs to this class',
   'Server wird gestoppt': 'Stopping server',
   'Dateien werden verpackt': 'Packing files',
   'Server wird auf dem neuen Node angelegt': 'Creating server on the new node',

@@ -1065,6 +1065,9 @@ struct ServerPatch {
     split_limit: Option<i32>,
     /// Gebuchte Zusatzports (ohne die Ports, die das Spiel selbst braucht).
     additional_ports: Option<i64>,
+    /// CPU-Klasse wechseln (`standard` | `performance` | `highend`; leer/`any` = unverändert).
+    /// Liegt der Server auf einem Node einer anderen Klasse, zieht er mit dem neuen Paket um.
+    cpu_class: Option<String>,
 }
 
 /// Name/Beschreibung und Ressourcen ändern (Up-/Downgrade). Bei laufenden Servern wirken neue
@@ -1144,8 +1147,28 @@ async fn update_server(AdminUser(admin): AdminUser, State(s): State<AppState>, P
     if p.additional_ports.is_some_and(|n| !(0..=20).contains(&n)) {
         return Err(bad("Zusätzliche Ports: 0–20"));
     }
-    // Mehr RAM nur, wenn der Node ihn noch hat (inkl. erlaubter Überbuchung).
-    if memory_mb > old_mem {
+    // CPU-Klasse wechseln: Ziel-Node mit dem neuen Paket suchen (None = bleibt auf diesem Node).
+    // Gleiche Klasse wie gebucht (Shop schickt sie bei jedem Paketwechsel mit) → nichts umstellen.
+    let (booked,): (Option<String>,) = sqlx::query_as("SELECT cpu_class FROM servers WHERE id = $1").bind(id).fetch_one(&s.db).await?;
+    let new_class = crate::routes::cpu::parse_class(p.cpu_class.as_deref())?.filter(|c| booked.as_deref() != Some(*c));
+    let mut moving: Option<(Uuid, &'static str)> = None;
+    if let Some(c) = new_class {
+        if crate::routes::cpu::settings(&s).await?.enabled {
+            let row: crate::routes::servers::ServerRow = sqlx::query_as(&format!("SELECT {} FROM servers WHERE id = $1", crate::routes::servers::SERVER_COLS)).bind(id).fetch_one(&s.db).await?;
+            let limits = crate::routes::transfer::NewLimits { memory_mb, cpu_percent, disk_mb };
+            if let Some(target) = crate::routes::transfer::pick_for_class(&s, &row, c, Some(limits)).await? {
+                if parent_id.is_some() {
+                    return Err(ApiError::Conflict("Das ist ein Unterserver – die CPU-Klasse bitte am Hauptserver ändern".into()));
+                }
+                if kids.is_some() {
+                    return Err(ApiError::Conflict("Der Server ist aufgeteilt – mit Unterservern ist kein Wechsel der CPU-Klasse möglich (Umzug auf einen anderen Node)".into()));
+                }
+                moving = Some((target, c));
+            }
+        }
+    }
+    // Mehr RAM nur, wenn der Node ihn noch hat (inkl. erlaubter Überbuchung) – beim Umzug prüft das der Ziel-Node.
+    if memory_mb > old_mem && moving.is_none() {
         let (free,): (i64,) = sqlx::query_as(
             "SELECT n.memory_mb * n.overbook_percent / 100 - COALESCE((SELECT sum(memory_mb) FROM servers v WHERE v.node_id = n.id AND v.id <> $2), 0)::BIGINT FROM nodes n WHERE n.id = $1",
         )
@@ -1159,7 +1182,7 @@ async fn update_server(AdminUser(admin): AdminUser, State(s): State<AppState>, P
     }
     // Mehr CPU nur, wenn auf dem Node noch CPU unvergeben ist (Kernzahl bekannt).
     let cpu_need = |c: i32| if c > 0 { c as i64 } else { 100 };
-    if cpu_need(cpu_percent) > cpu_need(old_cpu) {
+    if cpu_need(cpu_percent) > cpu_need(old_cpu) && moving.is_none() {
         let placement = crate::routes::capacity::settings(&s).await?;
         let (cap, other): (i64, i64) = sqlx::query_as(
             "SELECT n.cpu_cores::BIGINT * $3, COALESCE((SELECT sum(CASE WHEN v.cpu_percent > 0 THEN v.cpu_percent ELSE 100 END) FROM servers v WHERE v.node_id = n.id AND v.id <> $2), 0)::BIGINT FROM nodes n WHERE n.id = $1",
@@ -1180,6 +1203,35 @@ async fn update_server(AdminUser(admin): AdminUser, State(s): State<AppState>, P
         if !ok {
             return Err(bad("Dieses Image gehört nicht zum Gem des Servers"));
         }
+    }
+    // Wechsel in eine andere CPU-Klasse: Umzug starten, RAM/CPU/Platte und Klasse gelten ab dem
+    // Umschalten auf den neuen Node. Name, Image und Zusatzwerte werden gleich gespeichert.
+    if let Some((target, class)) = moving {
+        if let Some(img) = &p.image {
+            sqlx::query("UPDATE servers SET image = $2 WHERE id = $1").bind(id).bind(img).execute(&s.db).await?;
+        }
+        sqlx::query("UPDATE servers SET name = $2, description = $3, backup_limit = COALESCE($4, backup_limit), database_limit = COALESCE($5, database_limit), backup_size_mb = COALESCE($6, backup_size_mb) WHERE id = $1")
+            .bind(id)
+            .bind(&name)
+            .bind(&description)
+            .bind(p.backup_limit)
+            .bind(p.database_limit)
+            .bind(p.backup_size_mb)
+            .execute(&s.db)
+            .await?;
+        if let Some(n) = p.additional_ports {
+            crate::routes::ports::set_booked_ports(&s, id, n).await?;
+        }
+        let row: crate::routes::servers::ServerRow = sqlx::query_as(&format!("SELECT {} FROM servers WHERE id = $1", crate::routes::servers::SERVER_COLS)).bind(id).fetch_one(&s.db).await?;
+        let limits = crate::routes::transfer::NewLimits { memory_mb, cpu_percent, disk_mb };
+        let (from, to) = crate::routes::transfer::begin(&s, row, target, Some(class), Some(limits), admin.id).await?;
+        let changes = json!({ "memory_mb": [old_mem, memory_mb], "cpu_percent": [old_cpu, cpu_percent], "disk_mb": [old_disk, disk_mb], "cpu_class": class, "transfer": { "from": from, "to": to } });
+        s.audit(Some(admin.id), Some(id), "server.update", changes).await;
+        return Ok(Json(json!({
+            "id": id, "name": name, "cpu_class": class,
+            "limits": { "memory_mb": memory_mb, "cpu_percent": cpu_percent, "disk_mb": disk_mb },
+            "transfer": { "from": from, "to": to, "state": "running", "status_url": format!("/api/admin/servers/{id}/transfer") },
+        })));
     }
     // Erst der Node (wirkt sofort), dann die Datenbank – schlägt der Node fehl, bleibt alles beim Alten.
     let mut node_patch = json!({ "name": name, "limits": { "memory_mb": memory_mb, "cpu_percent": cpu_percent, "disk_mb": disk_mb } });
@@ -1214,10 +1266,15 @@ async fn update_server(AdminUser(admin): AdminUser, State(s): State<AppState>, P
     if let Some(n) = p.additional_ports {
         crate::routes::ports::set_booked_ports(&s, id, n).await?;
     }
-    let changes = json!({ "memory_mb": [old_mem, memory_mb], "cpu_percent": [old_cpu, cpu_percent], "disk_mb": [old_disk, disk_mb], "backup_limit": p.backup_limit, "database_limit": p.database_limit, "backup_size_mb": p.backup_size_mb, "additional_ports": p.additional_ports });
+    // Neue Klasse, aber der Node gehört schon dazu (oder Klassen sind aus): nur umbuchen.
+    if let Some(c) = new_class {
+        sqlx::query("UPDATE servers SET cpu_class = $2 WHERE id = $1").bind(id).bind(c).execute(&s.db).await?;
+    }
+    let changes = json!({ "memory_mb": [old_mem, memory_mb], "cpu_percent": [old_cpu, cpu_percent], "disk_mb": [old_disk, disk_mb], "backup_limit": p.backup_limit, "database_limit": p.database_limit, "backup_size_mb": p.backup_size_mb, "additional_ports": p.additional_ports, "cpu_class": new_class });
     s.audit(Some(admin.id), Some(id), "server.update", changes.clone()).await;
     let (bl, dl, bs): (i32, i32, i64) = sqlx::query_as("SELECT backup_limit, database_limit, backup_size_mb FROM servers WHERE id = $1").bind(id).fetch_one(&s.db).await?;
-    Ok(Json(json!({ "id": id, "name": name, "limits": { "memory_mb": memory_mb, "cpu_percent": cpu_percent, "disk_mb": disk_mb, "backups": bl, "databases": dl, "backup_size_mb": bs } })))
+    let (cls,): (Option<String>,) = sqlx::query_as("SELECT cpu_class FROM servers WHERE id = $1").bind(id).fetch_one(&s.db).await?;
+    Ok(Json(json!({ "id": id, "name": name, "cpu_class": cls, "limits": { "memory_mb": memory_mb, "cpu_percent": cpu_percent, "disk_mb": disk_mb, "backups": bl, "databases": dl, "backup_size_mb": bs } })))
 }
 
 #[derive(Deserialize)]
