@@ -58,6 +58,7 @@ async fn start(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id):
         .await?
         .ok_or(ApiError::NotFound)?;
     let class = crate::routes::cpu::parse_class(r.cpu_class.as_deref())?;
+    key_may_transfer(crate::routes::admin::is_api_key(&admin), r.node_id.is_some())?;
     let target = match (r.node_id, class) {
         (Some(n), _) => n,
         (None, Some(c)) => match pick_for_class(&s, &row, c, None).await? {
@@ -73,6 +74,15 @@ async fn start(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id):
     };
     let (from, to) = begin(&s, row, target, class, None, admin.id).await?;
     Ok((StatusCode::ACCEPTED, Json(json!({ "from": from, "to": to, "moved": true }))))
+}
+
+/// API-Schlüssel (Shop) dürfen nur in eine CPU-Klasse umziehen; einen bestimmten Ziel-Node wählen
+/// nur angemeldete Admins – ein gestohlener Schlüssel soll Server nicht gezielt verschieben können.
+fn key_may_transfer(api_key: bool, with_node: bool) -> ApiResult<()> {
+    if api_key && with_node {
+        return Err(ApiError::Denied("Mit API-Schlüsseln nur per cpu_class – einen bestimmten Ziel-Node wählt ein Admin in der Weboberfläche".into()));
+    }
+    Ok(())
 }
 
 /// Neue Paketwerte, die beim Umzug gleich mitgesetzt werden (RAM, CPU, Platte).
@@ -409,4 +419,17 @@ pub async fn recover(s: &AppState, _job: Uuid, server: Option<Uuid>, data: &Valu
         }
     }
     Err("Panel wurde neu gestartet – Umzug zurückgesetzt, der Server bleibt auf dem alten Node".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn api_keys_transfer_only_by_class() {
+        assert!(key_may_transfer(true, false).is_ok(), "Schlüssel mit cpu_class");
+        assert!(key_may_transfer(true, true).is_err(), "Schlüssel mit node_id");
+        assert!(key_may_transfer(false, true).is_ok(), "Admin in der Weboberfläche mit node_id");
+        assert!(key_may_transfer(false, false).is_ok());
+    }
 }

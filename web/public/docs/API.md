@@ -22,7 +22,8 @@ Content-Type: application/json
 - Limit: 1200 Anfragen pro Minute und Schlüssel.
 - Schlüssel nie im Browser verwenden – nur serverseitig (PHP, Node, …).
 - Aus Sicherheitsgründen nur in der Weboberfläche (nicht per Schlüssel): API-Schlüssel,
-  Webhooks, Einstellungen, E-Mail, Sicherheit/2FA, Backup-Speicher, Updates, Umzug, Datenbank-Server
+  Webhooks, Einstellungen, E-Mail, Sicherheit/2FA, Backup-Speicher, Updates, Import von Pterodactyl/Pelican,
+  Datenbank-Server, Server-Umzug auf einen bestimmten Node (`node_id`; Umzug per `cpu_class` ist erlaubt)
   sowie neue Nodes hinzufügen (Beitritts-Link oder `POST /api/admin/nodes`). Administratoren lassen
   sich per Schlüssel weder anlegen noch ändern.
 
@@ -76,7 +77,7 @@ Leite den Kunden direkt auf `url` weiter. Der Link gilt **einmal und 60 Sekunden
 | GET | `/api/admin/servers?external_id=B-5501&owner_id=…` | Server auflisten |
 | POST | `/api/admin/servers` | Server anlegen (Node und Ports werden automatisch gewählt) |
 | GET | `/api/servers/{id}` | Status, Adressen, Auslastung, Variablen |
-| PATCH | `/api/admin/servers/{id}` | Up-/Downgrade: `{ "memory_mb", "cpu_percent", "disk_mb", "name", "description", "image" }` – Ressourcen **wirken sofort, ohne Neustart**; `image` (aus dem Gem) beim nächsten Start |
+| PATCH | `/api/admin/servers/{id}` | Up-/Downgrade: `{ "memory_mb", "cpu_percent", "disk_mb", "name", "description", "image", "cpu_class" }` – Ressourcen **wirken sofort, ohne Neustart**; `image` (aus dem Gem) beim nächsten Start; andere `cpu_class` → Umzug mit dem neuen Paket (siehe unten) |
 | POST | `/api/admin/servers/{id}/suspend` | `{ "suspended": true }` sperren (stoppt sofort) / `false` entsperren |
 | DELETE | `/api/admin/servers/{id}` | Server löschen: kommt in den **Papierkorb** (Frist einstellbar, Standard 14 Tage) und bleibt samt Dateien, Backups, Datenbanken und Ports wiederherstellbar. `?purge=true` löscht sofort endgültig |
 
@@ -156,6 +157,22 @@ PATCH /api/admin/servers/{id}
 Nur die mitgeschickten Werte ändern sich. Läuft der Server, gelten RAM, CPU und Plattenplatz sofort –
 ohne Neustart. Mehr RAM als auf dem Node frei ist → `409`. Wird der RAM unter den aktuellen Verbrauch
 gesenkt, kann das Spiel abstürzen.
+
+**Wechsel der CPU-Klasse** (empfohlen für Shops): `cpu_class` einfach mit dem Paket schicken.
+
+```json
+PATCH /api/admin/servers/{id}
+{ "memory_mb": 8192, "cpu_percent": 400, "disk_mb": 40960, "cpu_class": "highend" }
+→ 200 { "id": "…", "cpu_class": "highend", "limits": { … },
+        "transfer": { "from": "node-1", "to": "node-7", "state": "running", "status_url": "/api/admin/servers/{id}/transfer" } }
+```
+
+Gehört der Node schon zur Klasse (oder ist es die gebuchte Klasse), gibt es kein `transfer` – das Paket gilt sofort.
+Sonst zieht der Server auf einen Node der Klasse um; RAM, CPU, Platte und Klasse gelten ab dem Umschalten, schlägt
+der Umzug fehl, bleibt alles beim Alten. Fortschritt per `GET /api/admin/servers/{id}/transfer`, die Adresse ändert
+sich (Webhook `server.transferred`). Kein passender Node → `409` mit Grund. Aufgeteilte Server (Unterserver) können
+nicht in eine andere Klasse wechseln. Alternativ geht `POST /api/admin/servers/{id}/transfer` mit `{ "cpu_class" }`
+– dann ohne Paketänderung.
 
 **Plattenplatz (`disk_mb`, 0 = unbegrenzt):** Kann das Dateisystem des Nodes Projekt-Quotas (XFS oder ext4
 mit `prjquota`), begrenzt der Kernel hart. Sonst misst der Node die Belegung jede Minute: Über dem Limit
@@ -298,7 +315,7 @@ E-Mail-Versand: `GET`/`PUT /api/admin/mail`, Test: `POST /api/admin/mail/test` `
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET/PUT/DELETE | `/api/admin/backup-storage` | Externer Backup-Speicher (S3-kompatibel); wird beim Speichern mit Schreiben/Löschen geprüft |
-| POST | `/api/admin/servers/{id}/transfer` | `{ "node_id" }` – auf einen bestimmten Node umziehen, **oder** `{ "cpu_class": "performance" }` – das Panel wählt den besten Node dieser Klasse und stellt die gebuchte Klasse um (Up-/Downgrade). Vorher wird geprüft, ob RAM, CPU, Ports und Last auf dem Ziel passen (sonst `409` mit Grund). Fortschritt per `GET`; die Adresse ändert sich, der Kunde wird benachrichtigt (`server_moved`) |
+| POST | `/api/admin/servers/{id}/transfer` | `{ "cpu_class": "performance" }` – das Panel wählt den besten Node dieser Klasse und stellt die gebuchte Klasse um (Up-/Downgrade; liegt der Server schon auf einem Node der Klasse: `200 { "moved": false }`, nur umgebucht), **oder** `{ "node_id" }` – auf einen bestimmten Node umziehen (nur in der Weboberfläche, mit API-Schlüssel `403`). Vorher wird geprüft, ob RAM, CPU, Ports und Last auf dem Ziel passen (sonst `409` mit Grund). Fortschritt per `GET`; die Adresse ändert sich, der Kunde wird benachrichtigt (`server_moved`) |
 | GET | `/api/admin/transfer/suggestions` | Vorschläge, wenn Nodes über 90 % belegt sind |
 | POST | `/api/admin/migrate/inspect` · `start` · GET `status` | Umzug von Pterodactyl/Pelican (Application- + Client-API-Schlüssel) |
 | GET/PUT | `/api/admin/addons` | CurseForge-API-Schlüssel für den Installer |
@@ -342,7 +359,8 @@ unverschlüsselt hoch, das Panel merkt sich das je Backup). Herunterladen, Inhal
 entschlüsseln automatisch. Auch hier gilt: ohne `PANEL_APP_KEY` sind diese Backups nicht mehr lesbar.
 
 **API-Schlüssel** dürfen nicht: API-Schlüssel, Design, E-Mail-Versand, Backup-Speicher,
-Datenbank-Sicherungen, Datenbank-Server, Sicherheit/Datenschutz, Updates (Panel und Nodes), Umzug,
+Datenbank-Sicherungen, Datenbank-Server, Sicherheit/Datenschutz, Updates (Panel und Nodes), Import von Pterodactyl/Pelican,
+Server auf einen bestimmten Node umziehen (`node_id` – per `cpu_class` geht es),
 Ankündigungen, Plugin-Quellen und Upgrade-Link ändern. Login-Links gibt es nur für Kunden.
 
 **Laufende Vorgänge** (Server-Umzug, Pterodactyl-Umzug, Modpacks, Zeitpläne mit Wartezeit) werden in der Datenbank

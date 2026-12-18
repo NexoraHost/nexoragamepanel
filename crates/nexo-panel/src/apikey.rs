@@ -52,14 +52,15 @@ fn forbidden_for_keys(path: &str) -> bool {
 /// Neuen Node per Adresse + Token eintragen (POST /api/admin/nodes) – nur in der Weboberfläche.
 /// Gems ändern/importieren ebenso: Startbefehl und Installationsskript laufen in jedem Server
 /// dieses Gems – ein gestohlener Shop-Schlüssel käme so an alle Kundendaten.
-/// Lesen bleibt erlaubt (WHMCS listet die Gems). Dazu Datenbank-Zugang eines Nodes und Umzüge.
+/// Lesen bleibt erlaubt (WHMCS listet die Gems). Dazu Datenbank-Zugang eines Nodes.
+/// Umzüge (`/api/admin/servers/{id}/transfer`) sind erlaubt, aber nur mit `cpu_class` – einen
+/// bestimmten Ziel-Node (`node_id`) wählen nur Admins in der Weboberfläche (siehe transfer.rs).
 fn forbidden_method_for_keys(method: &Method, path: &str) -> bool {
     let p = path.trim_end_matches('/');
     let writes = !matches!(*method, Method::GET | Method::HEAD);
     (*method == Method::POST && p == "/api/admin/nodes")
         || (writes && (p.starts_with("/api/admin/templates") || p.starts_with("/api/admin/gem-catalog")))
         || (p.starts_with("/api/admin/nodes/") && p.ends_with("/database"))
-        || (writes && p.starts_with("/api/admin/servers/") && p.ends_with("/transfer"))
 }
 
 type KeyListRow = (Uuid, String, String, bool, Vec<String>, Option<DateTime<Utc>>, DateTime<Utc>);
@@ -265,7 +266,11 @@ mod tests {
         assert!(forbidden_method_for_keys(&Method::POST, "/api/admin/gem-catalog/rust/import"));
         assert!(!forbidden_method_for_keys(&Method::GET, "/api/admin/templates"));
         assert!(forbidden_method_for_keys(&Method::GET, "/api/admin/nodes/abc/database"));
-        assert!(forbidden_method_for_keys(&Method::POST, "/api/admin/servers/abc/transfer"));
+        // Umzug in eine CPU-Klasse ist für Schlüssel erlaubt (node_id lehnt transfer.rs ab).
+        assert!(!forbidden_method_for_keys(&Method::POST, "/api/admin/servers/abc/transfer"));
+        assert!(!forbidden_method_for_keys(&Method::GET, "/api/admin/servers/abc/transfer"));
+        // Import von Pterodactyl/Pelican bleibt gesperrt.
+        assert!(forbidden_for_keys("/api/admin/migrate/pterodactyl/start"));
         assert!(!forbidden_for_keys("/api/admin/nodes"));
     }
 }
