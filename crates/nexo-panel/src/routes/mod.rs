@@ -39,19 +39,25 @@ use crate::error::{bad, ApiResult};
 use nexo_common::template::Template;
 use std::collections::BTreeMap;
 
-/// Interne Variable des Auto-Update-Schalters (siehe `servers::set_auto_update`).
-const AUTO_UPDATE: &str = "AUTO_UPDATE";
-
 /// Zeichen, mit denen sich in einer Shell Befehle anhängen, umleiten oder einschleusen lassen.
 const SHELL_META: &[char] = &[';', '&', '|', '`', '$', '<', '>', '\\', '"', '\'', '\n', '\r'];
 
 /// Prüft Variablenwerte gegen die Regeln der Vorlage (Laravel-Syntax aus Eggs:
 /// `required|string|max:20`, `integer|min:1`, `in:a,b`, `boolean` …).
 /// Liefert die vollständige Variablenliste (Standardwerte + Eingaben).
+/// Für Werte, die der Aufrufer selbst schickt – unbekannte Variablen werden abgelehnt.
 pub fn validate_variables(t: &Template, input: &BTreeMap<String, String>, admin: bool) -> ApiResult<BTreeMap<String, String>> {
-    let mut out: BTreeMap<String, String> = t.variables.iter().map(|v| (v.env.clone(), v.default.clone())).collect();
     check_changes(t, input, admin)?;
-    out.extend(input.iter().map(|(k, v)| (k.clone(), v.clone())));
+    validate_stored(t, input)
+}
+
+/// Gesamtstand prüfen (gespeicherte Werte samt Änderungen) gegen die Regeln aller Gem-Variablen.
+/// Gespeicherte Variablen, die das Gem nicht (mehr) kennt, werden übersprungen und bleiben
+/// unverändert – „unbekannte Variable“ gibt es nur für Werte, die der Aufrufer selbst schickt
+/// (siehe `check_changes`).
+pub fn validate_stored(t: &Template, env: &BTreeMap<String, String>) -> ApiResult<BTreeMap<String, String>> {
+    let mut out: BTreeMap<String, String> = t.variables.iter().map(|v| (v.env.clone(), v.default.clone())).collect();
+    out.extend(env.iter().map(|(k, v)| (k.clone(), v.clone())));
     for var in &t.variables {
         let value = out.get(&var.env).map(String::as_str).unwrap_or("");
         // Lizenz noch nicht eingetragen: erlaubt (Server installiert schon, startet aber erst danach).
@@ -70,11 +76,6 @@ pub fn validate_variables(t: &Template, input: &BTreeMap<String, String>, admin:
 pub fn check_changes(t: &Template, input: &BTreeMap<String, String>, admin: bool) -> ApiResult<()> {
     for (k, v) in input {
         let Some(var) = t.variables.iter().find(|x| &x.env == k) else {
-            // Vom Panel selbst gesetzt (Schalter „Beim Start automatisch aktualisieren“), auch wenn das
-            // Gem die Variable nicht kennt. Steht dann im Gesamtstand und darf die Prüfung nicht sperren.
-            if k == AUTO_UPDATE && matches!(v.as_str(), "0" | "1") {
-                continue;
-            }
             return Err(bad(format!("unbekannte Variable {k}")));
         };
         if !admin && !var.customer_editable() {
@@ -222,20 +223,24 @@ mod tests {
     }
 
     #[test]
-    fn auto_update_switch_does_not_block_variables() {
+    fn unknown_stored_variables_are_skipped() {
         let t: Template = serde_json::from_value(serde_json::json!({
             "format": "nexoforge/v1", "name": "t", "startup": "java -jar {{JAR}}", "images": [], "stop": { "type": "command", "value": "stop" },
             "variables": [{ "name": "Jar", "env": "JAR", "default": "server.jar", "user_viewable": true, "user_editable": true, "rules": ["required", "string"] }]
         }))
         .unwrap();
-        // Gesamtstand nach dem Umschalten von Auto-Update, Gem kennt AUTO_UPDATE nicht.
-        let env = BTreeMap::from([("JAR".to_string(), "paper.jar".to_string()), ("AUTO_UPDATE".to_string(), "0".to_string())]);
-        let out = validate_variables(&t, &env, true).unwrap();
-        assert_eq!(out["AUTO_UPDATE"], "0", "Schalterstellung bleibt erhalten");
-        assert!(check_changes(&t, &BTreeMap::from([("AUTO_UPDATE".to_string(), "1".to_string())]), false).is_ok());
-        // Nur 0/1, und andere unbekannte Variablen bleiben verboten.
-        assert!(check_changes(&t, &BTreeMap::from([("AUTO_UPDATE".to_string(), "1; id".to_string())]), false).is_err());
-        assert!(check_changes(&t, &BTreeMap::from([("FOO".to_string(), "1".to_string())]), true).is_err());
+        // Gespeicherter Stand mit Variablen, die das Gem nicht kennt (z. B. AUTO_UPDATE von früher):
+        // werden beim Prüfen übersprungen und bleiben unverändert.
+        let env = BTreeMap::from([("JAR".to_string(), "paper.jar".to_string()), ("AUTO_UPDATE".to_string(), "0".to_string()), ("ALT".to_string(), "x; y".to_string())]);
+        let out = validate_stored(&t, &env).unwrap();
+        assert_eq!((out["JAR"].as_str(), out["AUTO_UPDATE"].as_str(), out["ALT"].as_str()), ("paper.jar", "0", "x; y"));
+        // Regeln der Gem-Variablen gelten weiter.
+        assert!(validate_stored(&t, &BTreeMap::from([("JAR".to_string(), String::new())])).is_err());
+        // Schickt der Aufrufer selbst eine unbekannte Variable, gibt es die Fehlermeldung – auch für AUTO_UPDATE.
+        for k in ["AUTO_UPDATE", "FOO"] {
+            let e = check_changes(&t, &BTreeMap::from([(k.to_string(), "1".to_string())]), true).unwrap_err();
+            assert!(format!("{e:?}").contains("unbekannte Variable"), "{k}");
+        }
     }
 
     #[test]

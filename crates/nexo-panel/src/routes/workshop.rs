@@ -11,7 +11,7 @@
 use crate::{
     auth::{AdminUser, CurrentUser},
     error::{bad, ApiError, ApiResult},
-    routes::{addons::http, servers::{load_perm, ServerRow}, validate_variables},
+    routes::{addons::http, servers::{load_perm, ServerRow}, validate_stored},
     state::AppState,
 };
 use axum::{
@@ -234,7 +234,7 @@ async fn sync_variable(s: &AppState, server: Uuid) -> ApiResult<()> {
         return Ok(());
     }
     env.insert(cfg.variable.clone(), value);
-    let env = validate_variables(&t, &env, true)?;
+    let env = validate_stored(&t, &env)?;
     s.node(row.node_id).await?.patch(&format!("/api/servers/{server}"), &json!({ "env": env })).await?;
     sqlx::query("UPDATE servers SET env = $2 WHERE id = $1").bind(server).bind(json!(env)).execute(&s.db).await?;
     Ok(())

@@ -97,6 +97,10 @@ pub struct ServerSpec {
     pub sleep: Option<crate::sleep::SleepSpec>,
     #[serde(default)]
     pub sleeping: bool,
+    /// Auto-Update-Schalter bei Gems ohne eigene `AUTO_UPDATE`-Variable (z. B. Minecraft): steht
+    /// nicht in den Variablen. `None` = nie umgeschaltet (Standard: an).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_update: Option<bool>,
     /// Installation zurückgestellt, weil der Kunde eine dafür nötige Lizenz (Gem-Variable mit
     /// `license_install`) noch nicht eingetragen hat – startet automatisch, sobald sie da ist.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -369,6 +373,9 @@ pub struct CreateServer {
     /// Umzug von einem anderen Node: Dateien kommen per Archiv, keine Installation nötig.
     #[serde(default)]
     pub installed: bool,
+    /// Auto-Update-Schalter für Gems ohne `AUTO_UPDATE`-Variable (siehe `ServerSpec::auto_update`).
+    #[serde(default)]
+    pub auto_update: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -390,6 +397,9 @@ pub struct UpdateServer {
     /// Ports (Haupt- und Zusatzports) – gelten ab dem nächsten Start.
     #[serde(default)]
     pub allocation: Option<Allocation>,
+    /// Auto-Update-Schalter für Gems ohne `AUTO_UPDATE`-Variable – fehlt = unverändert.
+    #[serde(default)]
+    pub auto_update: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -874,6 +884,7 @@ impl Manager {
             uid,
             sleep: req.sleep.filter(|s| s.validate().is_ok()),
             sleeping: false,
+            auto_update: req.auto_update,
             install_waiting: false,
         };
 
@@ -907,7 +918,18 @@ impl Manager {
                     bail!("ungültige Variable {k:?}");
                 }
             }
+            // Früher stand der Schalter auch bei Gems ohne diese Variable in den Variablen. Fällt er
+            // dort weg (Panel räumt auf), seine Stellung als interne Einstellung übernehmen.
+            if spec.auto_update.is_none() && !spec.template.defines_auto_update() && !env.contains_key("AUTO_UPDATE") {
+                if let Some(old) = spec.env.get("AUTO_UPDATE") {
+                    let old = old.trim();
+                    spec.auto_update = Some(old != "0" && !old.eq_ignore_ascii_case("false"));
+                }
+            }
             spec.env = env;
+        }
+        if let Some(on) = patch.auto_update {
+            spec.auto_update = Some(on);
         }
         if let Some(image) = patch.image {
             crate::image::ImageRef::parse(&image)?;
@@ -1131,6 +1153,11 @@ impl Manager {
 
     fn base_env(&self, spec: &ServerSpec) -> BTreeMap<String, String> {
         let mut env = spec.env.clone();
+        // Interner Auto-Update-Schalter: Images mit eigenem Update (z. B. SteamCMD-Yolks) lesen
+        // AUTO_UPDATE aus der Umgebung – nur zur Laufzeit, nicht in den Variablen.
+        if let (false, Some(on)) = (spec.template.defines_auto_update(), spec.auto_update) {
+            env.insert("AUTO_UPDATE".into(), if on { "1" } else { "0" }.into());
+        }
         env.insert("SERVER_MEMORY".into(), spec.limits.memory_mb.to_string());
         env.insert("SERVER_IP".into(), self.bind_ip(spec));
         env.insert("SERVER_PORT".into(), spec.allocation.port.to_string());
@@ -1469,7 +1496,7 @@ impl Manager {
             .with_spec(|s| {
                 (
                     s.template.update.is_some(),
-                    s.template.auto_update_enabled(&s.env),
+                    s.template.auto_update_effective(&s.env, s.auto_update),
                     s.installed,
                 )
             })

@@ -212,14 +212,14 @@ async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid) -> anyhow::
         let template: Option<nexo_common::template::Template> = serde_json::from_value(tpl.0.clone()).ok();
         let (_, ip, port) = &ports[0];
         let set = crate::routes::sleep::settings(s).await;
-        let (sleep_enabled,): (Option<bool>,) = sqlx::query_as("SELECT sleep_enabled FROM servers WHERE id = $1").bind(id).fetch_one(&s.db).await?;
+        let (sleep_enabled, auto_update): (Option<bool>, Option<bool>) = sqlx::query_as("SELECT sleep_enabled, auto_update FROM servers_all WHERE id = $1").bind(id).fetch_one(&s.db).await?;
         dst.post(
             "/api/servers",
             &json!({
                 "id": id, "name": row.name, "template": tpl.0, "image": row.image, "env": row.env,
                 "limits": live["limits"],
                 "allocation": { "ip": ip, "port": port, "additional_ports": ports[1..].iter().map(|p| p.2).collect::<Vec<_>>() },
-                "install": false, "installed": true,
+                "install": false, "installed": true, "auto_update": auto_update,
                 "sleep": crate::routes::sleep::node_spec(set, template.as_ref(), sleep_enabled, *port),
             }),
         )

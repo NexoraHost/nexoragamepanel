@@ -577,6 +577,22 @@ impl Template {
         }
     }
 
+    /// Definiert das Gem selbst eine Variable `AUTO_UPDATE` (z. B. Steam-Spiele aus Pterodactyl-Eggs)?
+    /// Nur dann steht der Auto-Update-Schalter in den Variablen des Servers – sonst ist er eine
+    /// interne Einstellung (Panel: Spalte `auto_update`, Node: `ServerSpec::auto_update`).
+    pub fn defines_auto_update(&self) -> bool {
+        self.variables.iter().any(|v| v.env == "AUTO_UPDATE")
+    }
+
+    /// Updates beim Start an? Mit Gem-Variable entscheidet `AUTO_UPDATE`, sonst die interne
+    /// Einstellung (`None` = noch nie umgeschaltet; dann gilt ein alter `AUTO_UPDATE`-Wert, Standard: an).
+    pub fn auto_update_effective(&self, env: &std::collections::BTreeMap<String, String>, internal: Option<bool>) -> bool {
+        match internal {
+            Some(on) if !self.defines_auto_update() => on && self.updates_supported(),
+            _ => self.auto_update_enabled(env),
+        }
+    }
+
     /// Updates beim Start an? Schalter ist `AUTO_UPDATE` – Standard: an.
     pub fn auto_update_enabled(&self, env: &std::collections::BTreeMap<String, String>) -> bool {
         let value = env
@@ -1075,6 +1091,18 @@ mod tests {
         let env = |v: &str| std::collections::BTreeMap::from([("AUTO_UPDATE".to_string(), v.to_string())]);
         assert!(t.auto_update_enabled(&Default::default()), "Standard: an");
         assert!(!t.auto_update_enabled(&env("0")) && !t.auto_update_enabled(&env("false")));
+        // Gem ohne eigene AUTO_UPDATE-Variable (Minecraft): interne Einstellung gilt, alter Wert nur ohne sie.
+        assert!(!t.defines_auto_update());
+        assert!(!t.auto_update_effective(&Default::default(), Some(false)));
+        assert!(t.auto_update_effective(&env("0"), Some(true)), "interne Einstellung schlägt alten Variablenwert");
+        assert!(!t.auto_update_effective(&env("0"), None), "ohne interne Einstellung zählt der alte Wert");
+        assert!(t.auto_update_effective(&Default::default(), None), "Standard: an");
+        // Gem mit eigener Variable (Steam-Spiele): nur die Variable zählt.
+        let mut steam = t.clone();
+        steam.variables.push(Variable { name: "Auto".into(), description: String::new(), env: "AUTO_UPDATE".into(), default: "1".into(), user_viewable: true, user_editable: true, rules: vec![], license: false, license_url: String::new(), license_install: false });
+        assert!(steam.defines_auto_update());
+        assert!(!steam.auto_update_effective(&env("0"), Some(true)));
+        assert!(steam.auto_update_effective(&Default::default(), Some(false)));
         assert!(t.validate().is_ok());
         t.install = None;
         t.update = Some(UpdateScript::default());

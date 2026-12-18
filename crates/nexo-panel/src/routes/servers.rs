@@ -319,7 +319,8 @@ async fn detail(user: CurrentUser, State(s): State<AppState>, Path(id): Path<Uui
                 .collect()
         })
         .unwrap_or_default();
-    let updates = tpl.as_ref().map(|t| update_info(t, &row.env));
+    let auto_internal = auto_update_setting(&s, id).await?;
+    let updates = tpl.as_ref().map(|t| update_info(t, &row.env, auto_internal));
     // Lizenz-Variablen ohne Wert: Server startet erst, wenn der Kunde sie einträgt.
     let license_missing: Vec<&str> = tpl.as_ref().map(|t| t.missing_licenses(&env).into_iter().map(|v| v.env.as_str()).collect()).unwrap_or_default();
     let sleeping = live.as_ref().and_then(|l| l.get("sleeping")).and_then(Value::as_bool).unwrap_or(false);
@@ -418,7 +419,7 @@ async fn power(user: CurrentUser, State(s): State<AppState>, Path(id): Path<Uuid
     }
     if req.action == "update" {
         let template = template_of(&s, &row).await?;
-        if !template.as_ref().is_some_and(|t| update_info(t, &row.env).0) {
+        if !template.as_ref().is_some_and(|t| t.updates_supported()) {
             return Err(bad("Dieses Gem hat kein Update beim Start – „Neu installieren“ lädt die neuesten Spieldateien"));
         }
     }
@@ -477,10 +478,17 @@ async fn install_licenses_present(s: &AppState, row: &ServerRow) -> ApiResult<()
 }
 
 /// Unterstützt das Gem Updates beim Start (eigenes Update-Skript, AUTO_UPDATE oder SteamCMD)? Und ist es an?
-/// Standard: an, solange AUTO_UPDATE nicht ausdrücklich „0“ ist.
-pub fn update_info(t: &Template, env: &Value) -> (bool, bool) {
+/// Mit Gem-Variable `AUTO_UPDATE` entscheidet deren Wert, sonst die interne Einstellung (`auto_update`).
+/// Standard: an.
+pub fn update_info(t: &Template, env: &Value, internal: Option<bool>) -> (bool, bool) {
     let env: BTreeMap<String, String> = serde_json::from_value(env.clone()).unwrap_or_default();
-    (t.updates_supported(), t.auto_update_enabled(&env))
+    (t.updates_supported(), t.auto_update_effective(&env, internal))
+}
+
+/// Interne Auto-Update-Einstellung (für Gems ohne eigene `AUTO_UPDATE`-Variable); `None` = nie umgeschaltet.
+pub async fn auto_update_setting(s: &AppState, id: Uuid) -> ApiResult<Option<bool>> {
+    let (v,): (Option<bool>,) = sqlx::query_as("SELECT auto_update FROM servers_all WHERE id = $1").bind(id).fetch_one(&s.db).await?;
+    Ok(v)
 }
 
 #[derive(Deserialize)]
@@ -488,18 +496,26 @@ struct AutoUpdateReq {
     enabled: bool,
 }
 
-/// Schalter „Beim Start automatisch aktualisieren“ (setzt AUTO_UPDATE; darf auch der Kunde).
+/// Schalter „Beim Start automatisch aktualisieren“ (darf auch der Kunde). Definiert das Gem die
+/// Variable `AUTO_UPDATE` selbst (Steam-Spiele wie Valheim, ARK, Satisfactory), wird sie gesetzt;
+/// sonst (Minecraft, Rust, Factorio …) nur die interne Einstellung – die Variablen bleiben unberührt.
 async fn set_auto_update(user: CurrentUser, State(s): State<AppState>, Path(id): Path<Uuid>, Json(req): Json<AutoUpdateReq>) -> ApiResult<Json<Value>> {
     let row = load_perm(&s, &user, id, "settings").await?;
     not_suspended(&row)?;
     let template = template_of(&s, &row).await?.ok_or_else(|| bad("Server hat kein Gem"))?;
-    if !update_info(&template, &row.env).0 {
+    if !template.updates_supported() {
         return Err(bad("Dieses Spiel unterstützt keine automatischen Updates beim Start"));
     }
-    let mut env: BTreeMap<String, String> = serde_json::from_value(row.env.clone()).unwrap_or_default();
-    env.insert("AUTO_UPDATE".into(), if req.enabled { "1" } else { "0" }.into());
-    s.node(row.node_id).await?.patch(&format!("/api/servers/{id}"), &json!({ "env": env })).await?;
-    sqlx::query("UPDATE servers SET env = $2 WHERE id = $1").bind(id).bind(json!(env)).execute(&s.db).await?;
+    let node = s.node(row.node_id).await?;
+    if template.defines_auto_update() {
+        let mut env: BTreeMap<String, String> = serde_json::from_value(row.env.clone()).unwrap_or_default();
+        env.insert("AUTO_UPDATE".into(), if req.enabled { "1" } else { "0" }.into());
+        node.patch(&format!("/api/servers/{id}"), &json!({ "env": env })).await?;
+        sqlx::query("UPDATE servers SET env = $2 WHERE id = $1").bind(id).bind(json!(env)).execute(&s.db).await?;
+    } else {
+        node.patch(&format!("/api/servers/{id}"), &json!({ "auto_update": req.enabled })).await?;
+        sqlx::query("UPDATE servers_all SET auto_update = $2 WHERE id = $1").bind(id).bind(req.enabled).execute(&s.db).await?;
+    }
     s.audit(Some(user.id), Some(id), "server.auto_update", json!({ "enabled": req.enabled })).await;
     Ok(Json(json!({ "auto_update": req.enabled })))
 }
@@ -517,7 +533,7 @@ async fn update_variables(user: CurrentUser, State(s): State<AppState>, Path(id)
     crate::routes::check_changes(&template, &changed, user.is_admin)?;
     current.extend(changed.clone());
     // … und danach den Gesamtstand gegen alle Regeln.
-    let final_env = validate_variables(&template, &current, true)?;
+    let final_env = crate::routes::validate_stored(&template, &current)?;
     s.node(row.node_id).await?.patch(&format!("/api/servers/{id}"), &json!({ "env": final_env })).await?;
     sqlx::query("UPDATE servers SET env = $2 WHERE id = $1").bind(id).bind(json!(final_env)).execute(&s.db).await?;
     s.audit(Some(user.id), Some(id), "server.variables", json!({ "changed": changed.keys().collect::<Vec<_>>() })).await;
@@ -913,7 +929,7 @@ async fn change_version(user: CurrentUser, State(s): State<AppState>, Path(id): 
     let changed = BTreeMap::from([(compat.variable.clone(), version.clone())]);
     validate_variables(&t, &changed, user.is_admin)?;
     env.extend(changed);
-    let env = validate_variables(&t, &env, true)?;
+    let env = crate::routes::validate_stored(&t, &env)?;
     let check = t.check_compat(&version);
     let image = match &req.image {
         Some(img) if t.images.iter().any(|i| &i.image == img) => img.clone(),
