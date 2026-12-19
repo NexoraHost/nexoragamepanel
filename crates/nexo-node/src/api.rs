@@ -306,6 +306,7 @@ async fn system(State(s): State<AppState>, ConnectInfo(peer): ConnectInfo<std::n
         "usage": host_usage(&s.mgr.cfg.data_root),
         "ipv6": { "enabled": s.mgr.ipv6_enabled(), "addresses": crate::net::Network::public_ipv6() },
         "listen_ports": host_listen_ports(),
+        "reserved_ports": s.mgr.reserved_ports(),
     }))
 }
 
@@ -679,7 +680,12 @@ async fn update_server(
 }
 
 async fn delete_server(State(s): State<AppState>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    s.mgr.delete(id).await?;
+    // Eigene Aufgabe: Große Server brauchen zum Löschen länger, als das Panel wartet. Bricht die
+    // Verbindung ab, wird trotzdem fertig gelöscht (sonst bliebe ein halb gelöschter Server zurück).
+    let mgr = s.mgr.clone();
+    tokio::spawn(async move { mgr.delete(id).await })
+        .await
+        .map_err(|e| anyhow::anyhow!("Löschen abgebrochen: {e}"))??;
     Ok(StatusCode::NO_CONTENT)
 }
 

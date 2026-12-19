@@ -17,9 +17,143 @@ use uuid::Uuid;
 /// Unter so vielen freien Ports wird nachgefüllt.
 pub const MIN_FREE: i64 = 10;
 
+/// Ports, die nie an Gameserver gehen (SSH, SFTP, MariaDB, Node-API, Web), auch wenn der Node
+/// gerade nicht erreichbar ist und seine belegten Ports nicht melden kann.
+pub const ALWAYS_RESERVED: [i32; 6] = [22, 80, 443, 2022, 3306, 8443];
+
+/// SQL: Zuweisung `a` überschneidet sich mit `b` (gleicher Node und Port, gleiche IP oder eine
+/// von beiden gilt für alle Adressen). So prüfen Panel, Datenbank-Sperre und Warnungen gleich.
+pub const OVERLAP_SQL: &str = "b.node_id = a.node_id AND b.port = a.port AND b.id <> a.id
+    AND (b.ip = a.ip OR b.ip IN ('0.0.0.0', '', '::') OR a.ip IN ('0.0.0.0', '', '::'))";
+
+/// Ports, die auf dem Node gerade nicht vergeben werden dürfen: was der Node selbst braucht und
+/// worauf Programme des Hosts lauschen (z. B. SSH, Webserver, Datenbank). Antwortet der Node
+/// nicht schnell, gilt nur die feste Liste.
+pub async fn blocked_ports(s: &AppState, node: Uuid) -> Vec<i32> {
+    let mut out: Vec<i32> = ALWAYS_RESERVED.to_vec();
+    if let Ok(n) = s.node(node).await {
+        if let Ok(Ok(sys)) = tokio::time::timeout(Duration::from_secs(3), n.get::<Value>("/api/system")).await {
+            for key in ["listen_ports", "reserved_ports"] {
+                out.extend(sys.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).map(|p| p as i32));
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Ports, die einem Server auf dem Node gerade nicht gehören dürften: die eigenen des Nodes und
+/// (im Bridge-Modus) alles, worauf Programme des Hosts lauschen – außer den Ports schlafender
+/// Server, auf denen der Node zum Aufwecken selbst lauscht. Node nicht erreichbar → feste Liste.
+pub async fn foreign_ports(s: &AppState, node: Uuid) -> Vec<i32> {
+    let mut out: Vec<i32> = ALWAYS_RESERVED.to_vec();
+    let Ok(n) = s.node(node).await else { return out };
+    let t = Duration::from_secs(3);
+    let (sys, list) = tokio::join!(tokio::time::timeout(t, n.get::<Value>("/api/system")), tokio::time::timeout(t, n.get::<Vec<Value>>("/api/servers")));
+    let Ok(Ok(sys)) = sys else { return out };
+    let nums = |k: &str| sys.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).map(|p| p as i32).collect::<Vec<i32>>();
+    out.extend(nums("reserved_ports"));
+    if sys.get("network_mode").and_then(Value::as_str) != Some("host") {
+        let sleeping: Vec<Uuid> = match list {
+            Ok(Ok(l)) => l.iter().filter(|v| v.get("sleeping").and_then(Value::as_bool) == Some(true)).filter_map(|v| v.get("id")?.as_str()?.parse().ok()).collect(),
+            // Ohne Liste lieber nichts als „belegt“ melden, was ein schlafender Server sein könnte.
+            _ => return out,
+        };
+        let asleep: Vec<i32> = sqlx::query_scalar("SELECT port FROM allocations WHERE server_id = ANY($1)").bind(&sleeping).fetch_all(&s.db).await.unwrap_or_default();
+        out.extend(nums("listen_ports").into_iter().filter(|p| !asleep.contains(p)));
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Freie Ports des Nodes für `server` sperren (noch nicht zuweisen): keine Ports aus `blocked`,
+/// keine, die (auf derselben oder „allen“ Adressen) schon einem anderen Server gehören, und
+/// jede Portnummer nur einmal. `ip`: nur Ports dieser Adresse (Zusatzports zum Hauptport).
+pub async fn pick_free(
+    tx: &mut sqlx::PgConnection,
+    server: Uuid,
+    node: Uuid,
+    count: i64,
+    ip: Option<&str>,
+    blocked: &[i32],
+) -> sqlx::Result<Vec<(Uuid, String, i32)>> {
+    let rows: Vec<(Uuid, String, i32)> = sqlx::query_as(&format!(
+        "SELECT a.id, a.ip, a.port FROM allocations a
+         WHERE a.node_id = $1 AND a.server_id IS NULL AND ($3::text IS NULL OR a.ip = $3) AND NOT (a.port = ANY($4))
+           AND NOT EXISTS (SELECT 1 FROM allocations b WHERE {OVERLAP_SQL} AND b.server_id IS NOT NULL AND b.server_id <> $5)
+         ORDER BY a.ip, a.port LIMIT $2 FOR UPDATE OF a SKIP LOCKED"
+    ))
+    .bind(node)
+    .bind(count + 20)
+    .bind(ip)
+    .bind(blocked)
+    .bind(server)
+    .fetch_all(tx)
+    .await?;
+    let mut seen = HashSet::new();
+    Ok(rows.into_iter().filter(|r| seen.insert(r.2)).take(count.max(0) as usize).collect())
+}
+
 pub fn router() -> Router<AppState> {
     // Unter /api/admin/settings → für API-Schlüssel gesperrt.
-    Router::new().route("/api/admin/settings/ports", get(get_settings).put(put_settings))
+    Router::new()
+        .route("/api/admin/settings/ports", get(get_settings).put(put_settings))
+        .route("/api/admin/allocations/{id}/reassign", axum::routing::post(reassign))
+}
+
+/// Einem Server statt dieses Ports (doppelt vergeben oder vom Node belegt) einen sicheren freien
+/// geben – mit derselben Rolle (Hauptport, Spiel-Zusatzport oder gebuchter Port). Der Node
+/// übernimmt ihn beim nächsten Neustart des Servers.
+async fn reassign(AdminUser(admin): AdminUser, State(s): State<AppState>, axum::extract::Path(aid): axum::extract::Path<Uuid>) -> ApiResult<Json<Value>> {
+    use crate::error::ApiError;
+    let row: Option<(Uuid, Uuid, String, i32, bool, Option<String>)> = sqlx::query_as(
+        "SELECT a.server_id, a.node_id, a.ip, a.port, a.is_primary, a.var FROM allocations a JOIN nodes n ON n.id = a.node_id
+         WHERE a.id = $1 AND n.tenant_id = $2 AND a.server_id IS NOT NULL",
+    )
+    .bind(aid)
+    .bind(s.tenant_id)
+    .fetch_optional(&s.db)
+    .await?;
+    let (server, node_id, ip, old, primary, var) = row.ok_or(ApiError::NotFound)?;
+    ensure_for(&s, 1).await;
+    let blocked = blocked_ports(&s, node_id).await;
+    let mut tx = s.db.begin().await?;
+    let mine = server_allocs(&mut tx, server).await?;
+    let skip: Vec<i32> = blocked.iter().copied().chain(mine.iter().map(|a| a.2)).collect();
+    let mut pick = pick_free(&mut tx, server, node_id, 1, Some(&ip), &skip).await?;
+    // Einziger Port des Servers: darf auch von einer anderen Adresse des Nodes kommen.
+    if pick.is_empty() && primary && mine.len() == 1 {
+        pick = pick_free(&mut tx, server, node_id, 1, None, &skip).await?;
+    }
+    let Some((new_id, _, port)) = pick.into_iter().next() else {
+        return Err(ApiError::Conflict("Auf dem Node ist kein passender Port mehr frei – bitte zuerst Ports hinzufügen".into()));
+    };
+    sqlx::query("UPDATE allocations SET server_id = NULL, is_primary = false, var = NULL WHERE id = $1").bind(aid).execute(&mut *tx).await?;
+    sqlx::query("UPDATE allocations SET server_id = $1, is_primary = $2, var = $3 WHERE id = $4").bind(server).bind(primary).bind(&var).bind(new_id).execute(&mut *tx).await?;
+    let (env, tdata, sleep_enabled): (Value, Option<Value>, Option<bool>) =
+        sqlx::query_as("SELECT v.env, t.data, v.sleep_enabled FROM servers v LEFT JOIN templates t ON t.id = v.template_id WHERE v.id = $1")
+            .bind(server)
+            .fetch_one(&mut *tx)
+            .await?;
+    let mut env: std::collections::BTreeMap<String, String> = serde_json::from_value(env).unwrap_or_default();
+    if let Some(v) = &var {
+        env.insert(v.clone(), port.to_string());
+        sqlx::query("UPDATE servers SET env = $2 WHERE id = $1").bind(server).bind(json!(env)).execute(&mut *tx).await?;
+    }
+    push_allocation(&s, &mut tx, server, node_id, var.as_ref().map(|_| &env)).await?;
+    tx.commit().await?;
+    // Schlafmodus fragt den Hauptport (bzw. Hauptport + Abstand) ab.
+    if primary {
+        let template = tdata.and_then(|d| serde_json::from_value::<nexo_common::template::Template>(d).ok());
+        let spec = crate::routes::sleep::node_spec(crate::routes::sleep::settings(&s).await, template.as_ref(), sleep_enabled, port);
+        if let Ok(n) = s.node(node_id).await {
+            let _ = n.patch(&format!("/api/servers/{server}"), &json!({ "sleep": spec })).await;
+        }
+    }
+    s.audit(Some(admin.id), Some(server), "server.port_reassign", json!({ "old": old, "new": port })).await;
+    Ok(Json(json!({ "port": port, "old": old })))
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -108,13 +242,8 @@ pub async fn ensure_for(s: &AppState, need: i64) -> u64 {
 
 async fn fill(s: &AppState, node: Uuid, ip: &str, cfg: &PortSettings) -> anyhow::Result<u64> {
     let existing: HashSet<i32> = sqlx::query_scalar("SELECT port FROM allocations WHERE node_id = $1").bind(node).fetch_all(&s.db).await?.into_iter().collect();
-    // Vom Host belegte Ports (ältere Nodes melden sie nicht – dann ohne diese Prüfung).
-    let mut busy: HashSet<i32> = HashSet::new();
-    if let Ok(n) = s.node(node).await {
-        if let Ok(Ok(sys)) = tokio::time::timeout(Duration::from_secs(3), n.get::<Value>("/api/system")).await {
-            busy = sys.get("listen_ports").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_i64).map(|p| p as i32).collect()).unwrap_or_default();
-        }
-    }
+    // Vom Host belegte und vom Node selbst gebrauchte Ports überspringen.
+    let busy: HashSet<i32> = blocked_ports(s, node).await.into_iter().collect();
     let ports: Vec<i32> = (cfg.from..=cfg.to).filter(|p| !existing.contains(p) && !busy.contains(p)).take(cfg.block as usize).collect();
     if ports.is_empty() {
         return Ok(0);
@@ -180,19 +309,13 @@ async fn server_allocs(tx: &mut sqlx::PgConnection, id: Uuid) -> sqlx::Result<Ve
 }
 
 /// Einen freien Port des Nodes (gleiche IP wie der Hauptport) dem Server geben.
-async fn take_free(tx: &mut sqlx::PgConnection, id: Uuid, node_id: Uuid, ip: &str, var: Option<&str>) -> sqlx::Result<Option<i32>> {
-    let got: Option<(i32,)> = sqlx::query_as(
-        "UPDATE allocations SET server_id = $1, is_primary = false, var = $4 WHERE id = (
-            SELECT id FROM allocations WHERE node_id = $2 AND ip = $3 AND server_id IS NULL ORDER BY port LIMIT 1 FOR UPDATE SKIP LOCKED
-         ) RETURNING port",
-    )
-    .bind(id)
-    .bind(node_id)
-    .bind(ip)
-    .bind(var)
-    .fetch_optional(tx)
-    .await?;
-    Ok(got.map(|g| g.0))
+async fn take_free(tx: &mut sqlx::PgConnection, id: Uuid, node_id: Uuid, ip: &str, var: Option<&str>, blocked: &[i32]) -> sqlx::Result<Option<i32>> {
+    // Ports, die der Server schon hat, nicht ein zweites Mal (andere IP, gleiche Nummer).
+    let mine: Vec<i32> = sqlx::query_scalar("SELECT port FROM allocations WHERE server_id = $1").bind(id).fetch_all(&mut *tx).await?;
+    let skip: Vec<i32> = blocked.iter().chain(mine.iter()).copied().collect();
+    let Some((aid, _, port)) = pick_free(&mut *tx, id, node_id, 1, Some(ip), &skip).await?.into_iter().next() else { return Ok(None) };
+    sqlx::query("UPDATE allocations SET server_id = $1, is_primary = false, var = $3 WHERE id = $2").bind(id).bind(aid).bind(var).execute(&mut *tx).await?;
+    Ok(Some(port))
 }
 
 /// Sorgt dafür, dass jede Port-Variable (Query, RCON, Reliable …) einen eigenen, weitergeleiteten
@@ -219,6 +342,7 @@ pub async fn assign_port_vars(s: &AppState, id: Uuid) -> crate::error::ApiResult
     if !active.is_empty() {
         ensure_for(s, active.len() as i64).await;
     }
+    let blocked = blocked_ports(s, node_id).await;
     let mut tx = s.db.begin().await?;
     let allocs = server_allocs(&mut tx, id).await?;
     let Some((_, ip, main, _, _)) = allocs.first().cloned() else { return Ok(()) };
@@ -244,7 +368,7 @@ pub async fn assign_port_vars(s: &AppState, id: Uuid) -> crate::error::ApiResult
             }
             PortSource::New => {
                 changed = true;
-                take_free(&mut tx, id, node_id, &ip, Some(&env_name))
+                take_free(&mut tx, id, node_id, &ip, Some(&env_name), &blocked)
                     .await?
                     .ok_or_else(|| ApiError::Conflict(format!("Für „{env_name}“ ist auf dem Node kein Port mehr frei – bitte Ports ergänzen")))?
             }
@@ -295,6 +419,7 @@ pub async fn set_booked_ports(s: &AppState, id: Uuid, want: i64) -> crate::error
     use crate::error::ApiError;
     let (node_id,): (Uuid,) = sqlx::query_as("SELECT node_id FROM servers WHERE id = $1 AND tenant_id = $2").bind(id).bind(s.tenant_id).fetch_one(&s.db).await?;
     ensure_for(s, want).await;
+    let blocked = blocked_ports(s, node_id).await;
     let mut tx = s.db.begin().await?;
     let allocs = server_allocs(&mut tx, id).await?;
     let Some((_, ip, _, _, _)) = allocs.first().cloned() else { return Err(ApiError::Conflict("Server hat keinen Hauptport".into())) };
@@ -305,7 +430,7 @@ pub async fn set_booked_ports(s: &AppState, id: Uuid, want: i64) -> crate::error
     }
     if want > have {
         for _ in have..want {
-            take_free(&mut tx, id, node_id, &ip, None).await?.ok_or_else(|| ApiError::Conflict("Nicht genug freie Ports auf dem Node".into()))?;
+            take_free(&mut tx, id, node_id, &ip, None, &blocked).await?.ok_or_else(|| ApiError::Conflict("Nicht genug freie Ports auf dem Node".into()))?;
         }
     } else {
         // Die zuletzt (höchsten) gebuchten zuerst freigeben.

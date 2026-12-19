@@ -384,7 +384,7 @@ export function CpuClassSettings({ cfg, counts, onSaved }: { cfg: CpuSettings; c
   )
 }
 
-type Alloc = { id: string; ip: string; port: number; server_id: string | null; server_name: string | null }
+type Alloc = { id: string; ip: string; port: number; server_id: string | null; server_name: string | null; conflict?: boolean }
 
 function NodeForm({ onDone }: { onDone: () => void }) {
   const [f, setF] = useState({ name: '', url: 'https://', token: '', fingerprint: '', public_ip: '', memory_mb: 16384, disk_mb: 102400 })
@@ -508,14 +508,28 @@ function Allocations({ node, onChange }: { node: Node; onChange: () => void }) {
   async function add(e: FormEvent) {
     e.preventDefault()
     try {
-      const r = await api.post<{ added: number }>(`/api/admin/nodes/${node.id}/allocations`, f)
-      setMsg({ kind: 'ok', text: r.added === 1 ? t('1 Port hinzugefügt') : t('{n} Ports hinzugefügt', { n: r.added }) })
+      const r = await api.post<{ added: number; skipped_busy?: number[]; skipped_duplicate?: number[] }>(`/api/admin/nodes/${node.id}/allocations`, f)
+      const parts = [r.added === 1 ? t('1 Port hinzugefügt') : t('{n} Ports hinzugefügt', { n: r.added })]
+      const list = (p: number[]) => (p.length > 8 ? `${p.slice(0, 8).join(', ')} …` : p.join(', '))
+      if (r.skipped_duplicate?.length) parts.push(t('übersprungen, weil schon vorhanden: {p}', { p: list(r.skipped_duplicate) }))
+      if (r.skipped_busy?.length) parts.push(t('übersprungen, weil der Node sie selbst nutzt: {p}', { p: list(r.skipped_busy) }))
+      setMsg({ kind: r.added === 0 && parts.length > 1 ? 'error' : 'ok', text: parts.join(' – ') })
       setF({ ...f, ports: '' })
       load()
       onChange()
     } catch (err) {
       setMsg({ kind: 'error', text: (err as Error).message })
     }
+  }
+  async function reassign(a: Alloc) {
+    try {
+      const r = await api.post<{ port: number }>(`/api/admin/allocations/${a.id}/reassign`)
+      setMsg({ kind: 'ok', text: t('„{server}“ hat jetzt Port {port} statt {old} – gilt nach dem nächsten Neustart des Servers', { server: a.server_name ?? '', port: r.port, old: a.port }) })
+    } catch (err) {
+      setMsg({ kind: 'error', text: (err as Error).message })
+    }
+    load()
+    onChange()
   }
   async function remove(a: Alloc) {
     await api.del(`/api/admin/allocations/${a.id}`).catch((e) => setMsg({ kind: 'error', text: e.message }))
@@ -536,8 +550,14 @@ function Allocations({ node, onChange }: { node: Node; onChange: () => void }) {
             {list.map((a) => (
               <tr key={a.id}>
                 <td className="px-5 py-2 font-mono text-xs">{a.ip}:{a.port}</td>
-                <td className="px-5 py-2 text-muted">{a.server_name ?? <span className="text-ok">{t('frei')}</span>}</td>
+                <td className="px-5 py-2 text-muted">
+                  {a.server_name ?? <span className="text-ok">{t('frei')}</span>}
+                  {a.conflict && <span className="ml-2 text-bad">{t('doppelt belegt')}</span>}
+                </td>
                 <td className="px-5 py-2 text-right">
+                  {a.conflict && (
+                    <button onClick={() => reassign(a)} className="rounded px-2 py-1 text-xs text-bad hover:bg-bad/10">{t('Neu vergeben')}</button>
+                  )}
                   {!a.server_id && (
                     <button onClick={() => remove(a)} className="rounded p-1 text-muted hover:text-bad" aria-label={t('Port entfernen')}><Trash2 className="size-4" /></button>
                   )}

@@ -185,6 +185,28 @@ impl NodeClient {
         self.send(Method::DELETE, path, None, None).await?;
         Ok(())
     }
+
+    /// Server löschen: Große Spielstände brauchen dafür oft länger als eine Minute (bis zu 30 Minuten).
+    pub async fn delete_long(&self, path: &str) -> ApiResult<()> {
+        let resp = self
+            .http
+            .delete(format!("{}{path}", self.url))
+            .bearer_auth(&self.token)
+            .timeout(std::time::Duration::from_secs(30 * 60))
+            .send()
+            .await
+            .map_err(|e| ApiError::Node(describe(&e)))?;
+        let status = resp.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        let msg = resp.json::<Value>().await.ok().and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| status.to_string());
+        Err(match status.as_u16() {
+            400 => ApiError::BadRequest(msg),
+            404 => ApiError::NotFound,
+            _ => ApiError::Node(msg),
+        })
+    }
 }
 
 /// Verständliche Fehlermeldung inkl. Ursache (z. B. falscher Zertifikats-Fingerprint).

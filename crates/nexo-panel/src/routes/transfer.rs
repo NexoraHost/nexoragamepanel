@@ -219,12 +219,9 @@ async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid, class: Opti
     let dst = s.node(target).await.map_err(|e| anyhow::anyhow!("{e}"))?;
     // Ports auf dem Ziel reservieren (gleich viele wie bisher).
     let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM allocations WHERE server_id = $1 AND node_id = $2").bind(id).bind(row.node_id).fetch_one(&s.db).await?;
+    let blocked = crate::routes::ports::blocked_ports(s, target).await;
     let mut tx = s.db.begin().await?;
-    let ports: Vec<(Uuid, String, i32)> = sqlx::query_as("SELECT id, ip, port FROM allocations WHERE node_id = $1 AND server_id IS NULL ORDER BY ip, port LIMIT $2 FOR UPDATE SKIP LOCKED")
-        .bind(target)
-        .bind(count.max(1))
-        .fetch_all(&mut *tx)
-        .await?;
+    let ports = crate::routes::ports::pick_free(&mut tx, id, target, count.max(1), None, &blocked).await?;
     anyhow::ensure!(ports.len() as i64 >= count.max(1), "Nicht genug freie Ports auf dem Ziel-Node");
     for (aid, ..) in &ports {
         sqlx::query("UPDATE allocations SET server_id = $1, is_primary = false WHERE id = $2").bind(id).bind(aid).execute(&mut *tx).await?;
@@ -334,8 +331,12 @@ async fn run(s: &AppState, row: &ServerRow, target: Uuid, job: Uuid, class: Opti
     crate::jobs::merge(s, job, json!({ "switched": true })).await;
     let _ = dst.delete(&format!("/api/servers/{id}/backups/{bid}")).await;
     crate::jobs::step(s, job, "Alter Node wird aufgeräumt").await;
-    if let Err(e) = src.delete(&format!("/api/servers/{id}")).await {
-        tracing::warn!(server = %id, "Alter Node nicht aufgeräumt: {e}");
+    // Mit langem Zeitlimit (große Spielstände). Klappt es trotzdem nicht (Node kurz weg), räumt die
+    // stündliche Prüfung den Rest später ab (siehe trash::moved_leftovers).
+    if let Err(e) = src.delete_long(&format!("/api/servers/{id}")).await {
+        if !matches!(e, crate::error::ApiError::NotFound) {
+            tracing::warn!(server = %id, "Alter Node nicht aufgeräumt, wird später erneut versucht: {e}");
+        }
     }
     if was_running {
         crate::jobs::step(s, job, "Server wird gestartet").await;
@@ -390,7 +391,7 @@ pub async fn recover(s: &AppState, _job: Uuid, server: Option<Uuid>, data: &Valu
     let (src, dst) = (s.node(source).await.ok(), s.node(target).await.ok());
     if data["switched"].as_bool() == Some(true) {
         if let Some(src) = &src {
-            let _ = src.delete(&format!("/api/servers/{id}")).await;
+            let _ = src.delete_long(&format!("/api/servers/{id}")).await;
         }
         if let Some(dst) = &dst {
             if let Some(b) = bid {

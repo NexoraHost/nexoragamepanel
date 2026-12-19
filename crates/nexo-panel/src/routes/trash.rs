@@ -251,6 +251,9 @@ async fn orphans(s: &AppState, days: i32) -> anyhow::Result<()> {
         // Node nicht erreichbar: nichts ändern (auch die Merkliste nicht).
         let Ok(list) = node.get::<Vec<Value>>("/api/servers").await else { continue };
         let ids: Vec<Uuid> = list.iter().filter_map(|v| v.get("id")?.as_str()?.parse().ok()).collect();
+        if let Err(e) = moved_leftovers(s, node_id, &node, &ids).await {
+            tracing::warn!(node = %node_id, "Reste von Umzügen prüfen: {e:#}");
+        }
         // Auch Server im Papierkorb und auf anderen Nodes zählen als bekannt (Umzug, Wiederherstellen).
         let known: Vec<(Uuid,)> = sqlx::query_as("SELECT id FROM servers_all WHERE id = ANY($1)").bind(&ids).fetch_all(&s.db).await?;
         let known: std::collections::HashSet<Uuid> = known.into_iter().map(|r| r.0).collect();
@@ -307,7 +310,36 @@ async fn delete_on_node(node: &crate::node_client::NodeClient, id: Uuid) -> ApiR
             }
         }
     }
-    node.delete(&path).await.map(|_| ())
+    match node.delete_long(&path).await {
+        Err(ApiError::NotFound) => Ok(()),
+        r => r,
+    }
+}
+
+/// Reste nach einem Umzug (z. B. CPU-Klassen-Wechsel): Der Server gehört laut Panel zu einem
+/// anderen Node, liegt aber noch auf diesem. Gelöscht wird nur, wenn er auf seinem richtigen
+/// Node wirklich vorhanden ist – sonst könnte die Kopie hier die einzige sein.
+async fn moved_leftovers(s: &AppState, node_id: Uuid, node: &crate::node_client::NodeClient, ids: &[Uuid]) -> anyhow::Result<()> {
+    let elsewhere: Vec<(Uuid, Uuid, String)> = sqlx::query_as("SELECT id, node_id, name FROM servers_all WHERE id = ANY($1) AND node_id <> $2")
+        .bind(ids)
+        .bind(node_id)
+        .fetch_all(&s.db)
+        .await?;
+    for (id, home, name) in elsewhere {
+        let Ok(home_node) = s.node(home).await else { continue };
+        if home_node.get::<Value>(&format!("/api/servers/{id}")).await.is_err() {
+            tracing::warn!(server = %id, "Rest auf altem Node bleibt: Server fehlt auf seinem aktuellen Node");
+            continue;
+        }
+        match delete_on_node(node, id).await {
+            Ok(()) => {
+                tracing::info!(server = %id, %name, "Rest eines Umzugs vom alten Node gelöscht");
+                s.audit(None, Some(id), "server.move_leftover_purge", json!({ "server": id, "node": node_id })).await;
+            }
+            Err(e) => tracing::warn!(server = %id, "Rest eines Umzugs nicht gelöscht: {e}"),
+        }
+    }
+    Ok(())
 }
 
 /// Verwaisten Server sofort von der Node löschen (Knopf im Papierkorb).

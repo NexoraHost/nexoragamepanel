@@ -126,6 +126,37 @@ async fn health(AdminUser(_): AdminUser, State(s): State<AppState>) -> ApiResult
         if let Some(fw) = sys.get("firewall").and_then(Value::as_str).filter(|f| *f != "none") {
             warnings.push(warn("info", format!("Auf „{name}“ ist eine Firewall ({fw}) aktiv – Spielerports müssen freigegeben sein"), link));
         }
+        // Server-Ports, die der Node selbst braucht oder ein anderes Programm des Hosts belegt
+        // (im Host-Netz-Modus lauschen die Gameserver selbst auf dem Host – dort nur die festen).
+        let nums = |k: &str| sys.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).map(|p| p as i32).collect::<Vec<i32>>();
+        let mut busy = nums("reserved_ports");
+        if sys.get("network_mode").and_then(Value::as_str) != Some("host") {
+            busy.extend(nums("listen_ports"));
+        }
+        // Schlafende Server: dort lauscht der Node selbst auf dem Port (zum Aufwecken) – das ist gewollt.
+        let sleeping: Vec<Uuid> = status
+            .iter()
+            .flat_map(|l| l.iter())
+            .filter(|v| v.get("sleeping").and_then(Value::as_bool) == Some(true))
+            .filter_map(|v| v.get("id")?.as_str()?.parse().ok())
+            .collect();
+        let hits: Vec<(String, i32)> = sqlx::query_as(
+            "SELECT v.name, a.port FROM allocations a JOIN servers v ON v.id = a.server_id
+             WHERE a.node_id = $1 AND a.port = ANY($2) AND NOT (v.id = ANY($3)) ORDER BY a.port LIMIT 5",
+        )
+        .bind(id)
+        .bind(&busy)
+        .bind(&sleeping)
+        .fetch_all(&s.db)
+        .await
+        .unwrap_or_default();
+        for (server, port) in hits {
+            warnings.push(warn(
+                "critical",
+                format!("Port {port} von „{server}“ ist auf „{name}“ schon von einem anderen Programm belegt – unter Nodes → Ports „Neu vergeben“ klicken"),
+                link,
+            ));
+        }
         nodes.push(json!({
             "id": id, "name": name, "online": true, "maintenance": maintenance, "version": version, "outdated": older(&version, panel_version),
             "servers": servers, "running": running, "booked_mb": booked, "cpus": cpus,
@@ -192,6 +223,27 @@ async fn health(AdminUser(_): AdminUser, State(s): State<AppState>) -> ApiResult
             let what = if total == 0 { "hat keine Ports" } else { "hat keine freien Ports mehr" };
             warnings.push(warn("warn", format!("„{name}“ {what} – {hint}"), if auto_ports { "/admin/settings/servers" } else { "/admin/nodes" }));
         }
+    }
+    // Doppelt vergebene Ports: zwei Server mit derselben Portnummer auf derselben (oder „allen“)
+    // Adressen eines Nodes – nur einer davon ist für Spieler erreichbar.
+    let doubles: Vec<(String, i32, String, String)> = sqlx::query_as(&format!(
+        "SELECT n.name, a.port, va.name, vb.name FROM allocations a
+         JOIN allocations b ON {} AND b.id > a.id
+         JOIN servers va ON va.id = a.server_id JOIN servers vb ON vb.id = b.server_id
+         JOIN nodes n ON n.id = a.node_id
+         WHERE n.tenant_id = $1 AND a.server_id <> b.server_id ORDER BY n.name, a.port LIMIT 10",
+        crate::routes::ports::OVERLAP_SQL
+    ))
+    .bind(s.tenant_id)
+    .fetch_all(&s.db)
+    .await
+    .unwrap_or_default();
+    for (node, port, a, b) in doubles {
+        warnings.push(warn(
+            "critical",
+            format!("Port {port} auf „{node}“ ist doppelt vergeben („{a}“ und „{b}“) – unter Nodes → Ports bei einem der beiden „Neu vergeben“ klicken"),
+            "/admin/nodes",
+        ));
     }
     let order = |l: &str| match l {
         "critical" => 0,

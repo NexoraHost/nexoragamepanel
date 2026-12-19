@@ -49,7 +49,7 @@ async fn overview(AdminUser(_): AdminUser, State(s): State<AppState>) -> ApiResu
     Ok(Json(json!({ "nodes": nodes, "servers": servers, "users": users, "templates": templates })))
 }
 
-type AllocRow = (Uuid, String, i32, Option<Uuid>, Option<String>);
+type AllocRow = (Uuid, String, i32, Option<Uuid>, Option<String>, bool);
 type UserRow = (Uuid, String, String, bool, bool, Option<chrono::DateTime<chrono::Utc>>, i64, Option<String>, bool);
 type ServerListRow = (Uuid, String, String, String, String, i64, bool, Option<String>, Option<String>, Uuid, i32, i64, Option<String>, Option<Uuid>, Option<String>, Vec<i64>);
 
@@ -354,7 +354,22 @@ fn parse_ports(spec: &str) -> ApiResult<Vec<u16>> {
 async fn add_allocations(AdminUser(_): AdminUser, State(s): State<AppState>, Path(node_id): Path<Uuid>, Json(req): Json<AllocReq>) -> ApiResult<Json<Value>> {
     req.ip.parse::<std::net::IpAddr>().map_err(|_| bad("ungültige IP"))?;
     s.node(node_id).await?;
-    let ports: Vec<i32> = parse_ports(&req.ports)?.into_iter().map(i32::from).collect();
+    let wanted: Vec<i32> = parse_ports(&req.ports)?.into_iter().map(i32::from).collect();
+    // Nicht doppelt vergeben: Ports, die der Node schon hat (gleiche IP, oder eine der beiden
+    // gilt für alle Adressen), und Ports, die der Node selbst bzw. ein Programm des Hosts belegt.
+    let taken: Vec<i32> = sqlx::query_scalar(
+        "SELECT DISTINCT port FROM allocations WHERE node_id = $1 AND port = ANY($2)
+           AND (ip = $3 OR ip IN ('0.0.0.0', '', '::') OR $3 IN ('0.0.0.0', '', '::'))",
+    )
+    .bind(node_id)
+    .bind(&wanted)
+    .bind(&req.ip)
+    .fetch_all(&s.db)
+    .await?;
+    let blocked = crate::routes::ports::blocked_ports(&s, node_id).await;
+    let (ports, skipped): (Vec<i32>, Vec<i32>) = wanted.into_iter().partition(|p| !taken.contains(p) && !blocked.contains(p));
+    let busy: Vec<i32> = skipped.iter().copied().filter(|p| blocked.contains(p)).collect();
+    let duplicate: Vec<i32> = skipped.iter().copied().filter(|p| !blocked.contains(p)).collect();
     // Ein einziges INSERT für alle Ports (statt eines pro Port).
     let added = sqlx::query("INSERT INTO allocations (id, node_id, ip, port) SELECT gen_random_uuid(), $1, $2, p FROM unnest($3::int[]) AS p ON CONFLICT DO NOTHING")
         .bind(node_id)
@@ -363,18 +378,27 @@ async fn add_allocations(AdminUser(_): AdminUser, State(s): State<AppState>, Pat
         .execute(&s.db)
         .await?
         .rows_affected();
-    Ok(Json(json!({ "added": added })))
+    Ok(Json(json!({ "added": added, "skipped_busy": busy, "skipped_duplicate": duplicate })))
 }
 
 async fn list_allocations(AdminUser(_): AdminUser, State(s): State<AppState>, Path(node_id): Path<Uuid>) -> ApiResult<Json<Value>> {
-    let rows: Vec<AllocRow> = sqlx::query_as(
-        "SELECT a.id, a.ip, a.port, a.server_id, v.name FROM allocations a LEFT JOIN servers v ON v.id = a.server_id
+    // `conflict`: vergebener Port, den auch ein anderer Server hat oder der dem Node selbst gehört.
+    let rows: Vec<AllocRow> = sqlx::query_as(&format!(
+        "SELECT a.id, a.ip, a.port, a.server_id, v.name,
+                a.server_id IS NOT NULL AND (a.port = ANY($2) OR EXISTS (
+                    SELECT 1 FROM allocations b WHERE {} AND b.server_id IS NOT NULL AND b.server_id <> a.server_id))
+         FROM allocations a LEFT JOIN servers v ON v.id = a.server_id
          WHERE a.node_id = $1 ORDER BY a.ip, a.port",
-    )
+        crate::routes::ports::OVERLAP_SQL
+    ))
     .bind(node_id)
+    .bind(crate::routes::ports::foreign_ports(&s, node_id).await)
     .fetch_all(&s.db)
     .await?;
-    Ok(Json(json!(rows.into_iter().map(|(id, ip, port, sid, sname)| json!({"id": id, "ip": ip, "port": port, "server_id": sid, "server_name": sname})).collect::<Vec<_>>())))
+    Ok(Json(json!(rows
+        .into_iter()
+        .map(|(id, ip, port, sid, sname, conflict)| json!({"id": id, "ip": ip, "port": port, "server_id": sid, "server_name": sname, "conflict": conflict}))
+        .collect::<Vec<_>>())))
 }
 
 async fn delete_allocation(AdminUser(_): AdminUser, State(s): State<AppState>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
@@ -967,6 +991,7 @@ pub(crate) async fn create_server(AdminUser(admin): AdminUser, State(s): State<A
         }
     };
     let node = s.node(node_id).await?;
+    let blocked = crate::routes::ports::blocked_ports(&s, node_id).await;
 
     let sleep_set = crate::routes::sleep::settings(&s).await;
     let id = Uuid::new_v4();
@@ -998,13 +1023,7 @@ pub(crate) async fn create_server(AdminUser(admin): AdminUser, State(s): State<A
     .execute(&mut *tx)
     .await?;
     // Freie Ports sperren und zuweisen (SKIP LOCKED: parallele Bestellungen blockieren sich nicht).
-    let ports: Vec<(Uuid, String, i32)> = sqlx::query_as(
-        "SELECT id, ip, port FROM allocations WHERE node_id = $1 AND server_id IS NULL ORDER BY ip, port LIMIT $2 FOR UPDATE SKIP LOCKED",
-    )
-    .bind(node_id)
-    .bind(ports_needed)
-    .fetch_all(&mut *tx)
-    .await?;
+    let ports = crate::routes::ports::pick_free(&mut tx, id, node_id, ports_needed, None, &blocked).await?;
     if (ports.len() as i64) < ports_needed {
         return Err(ApiError::Conflict("Nicht genug freie Ports auf dem Node".into()));
     }

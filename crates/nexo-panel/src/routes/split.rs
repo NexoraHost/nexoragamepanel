@@ -360,6 +360,11 @@ async fn create(user: CurrentUser, State(s): State<AppState>, Path(id): Path<Uui
 
     crate::routes::ports::ensure_for(&s, 1).await;
     let sleep_set = crate::routes::sleep::settings(&s).await;
+    let parent_node: Option<(Uuid,)> = sqlx::query_as("SELECT node_id FROM servers WHERE id = $1").bind(id).fetch_optional(&s.db).await?;
+    let blocked = match parent_node {
+        Some((n,)) => crate::routes::ports::blocked_ports(&s, n).await,
+        None => crate::routes::ports::ALWAYS_RESERVED.to_vec(),
+    };
 
     let mut tx = s.db.begin().await?;
     let p = lock_parent(&mut tx, &s, id).await?;
@@ -406,11 +411,7 @@ async fn create(user: CurrentUser, State(s): State<AppState>, Path(id): Path<Uui
     .execute(&mut *tx)
     .await?;
     store(&mut tx, id, &new_parent).await?;
-    let port: Option<(Uuid, String, i32)> =
-        sqlx::query_as("SELECT id, ip, port FROM allocations WHERE node_id = $1 AND server_id IS NULL ORDER BY ip, port LIMIT 1 FOR UPDATE SKIP LOCKED")
-            .bind(p.node_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let port = crate::routes::ports::pick_free(&mut tx, cid, p.node_id, 1, None, &blocked).await?.into_iter().next();
     let (aid, ip, port) = port.ok_or_else(|| ApiError::Conflict("Auf dem Node ist kein Port mehr frei – bitte den Support kontaktieren".into()))?;
     sqlx::query("UPDATE allocations SET server_id = $1, is_primary = true WHERE id = $2").bind(cid).bind(aid).execute(&mut *tx).await?;
 

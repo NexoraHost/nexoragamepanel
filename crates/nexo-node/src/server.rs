@@ -1031,6 +1031,18 @@ impl Manager {
         Ok(())
     }
 
+    /// Ports, die der Node selbst braucht: SSH, Node-API, SFTP, MariaDB. Eine Weiterleitung auf
+    /// einen Gameserver würde diese Dienste von außen unerreichbar machen.
+    pub fn reserved_ports(&self) -> Vec<u16> {
+        let port_of = |a: &str| a.rsplit(':').next().and_then(|p| p.parse::<u16>().ok());
+        let mut out = vec![22, 3306];
+        out.extend(port_of(&self.cfg.bind));
+        if self.cfg.sftp_bind != "off" {
+            out.extend(port_of(&self.cfg.sftp_bind));
+        }
+        out
+    }
+
     pub async fn delete(&self, id: Uuid) -> Result<()> {
         let server = self
             .get(id)
@@ -1644,6 +1656,9 @@ impl Manager {
         }
 
         let cid = server.container_id();
+        if let Some(p) = spec.allocation.ports().into_iter().find(|p| self.reserved_ports().contains(p)) {
+            bail!("Port {p} gehört dem Node selbst (SSH, Node-Dienst, SFTP oder Datenbank) und darf nicht an einen Gameserver gehen – bitte im Panel einen anderen Port zuweisen");
+        }
         let lease = self
             .net
             .setup(&cid, &spec.allocation.ip, spec.allocation.ports())

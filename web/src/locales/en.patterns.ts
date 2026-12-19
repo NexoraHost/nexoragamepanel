@@ -1,5 +1,10 @@
 /** Englische Muster für Meldungen mit Werten. Schlüssel = deutscher Text mit {platzhaltern}. */
 export const en_patterns: Record<string, string> = {
+  'Port {port} ist auf diesem Node schon an einen anderen Server vergeben': 'Port {port} is already assigned to another server on this node',
+  'Port {port} wird auf diesem Node schon von einem anderen laufenden Server benutzt': 'Port {port} is already used by another running server on this node',
+  'Port {p} gehört dem Node selbst (SSH, Node-Dienst, SFTP oder Datenbank) und darf nicht an einen Gameserver gehen – bitte im Panel einen anderen Port zuweisen': 'Port {p} belongs to the node itself (SSH, node service, SFTP or database) and must not go to a game server – please assign a different port in the panel',
+  'Port {port} von „{server}“ ist auf „{name}“ schon von einem anderen Programm belegt – unter Nodes → Ports „Neu vergeben“ klicken': 'Port {port} of “{server}” is already used by another program on “{name}” – click “Reassign” under Nodes → Ports',
+  'Port {port} auf „{node}“ ist doppelt vergeben („{a}“ und „{b}“) – unter Nodes → Ports bei einem der beiden „Neu vergeben“ klicken': 'Port {port} on “{node}” is assigned twice (“{a}” and “{b}”) – click “Reassign” for one of them under Nodes → Ports',
   'Node: nicht erreichbar ({cause})': 'Node: unreachable ({cause})',
   'Node: Verbindungsfehler ({cause})': 'Node: connection error ({cause})',
   'Node: Plattform nicht erreichbar: {e}': 'Node: platform unreachable: {e}',

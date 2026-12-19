@@ -37,6 +37,10 @@ impl From<sqlx::Error> for ApiError {
             if db.is_unique_violation() {
                 return ApiError::Conflict("existiert bereits".into());
             }
+            // Port-Sperre der Datenbank (Migration 0051): verständliche Meldung durchreichen.
+            if db.code().as_deref() == Some("NXPRT") {
+                return ApiError::Conflict(db.message().to_string());
+            }
         }
         ApiError::Internal(e.into())
     }

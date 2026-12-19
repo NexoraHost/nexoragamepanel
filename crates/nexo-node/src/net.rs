@@ -441,6 +441,11 @@ impl Network {
 
         let lease = {
             let mut leases = self.leases.lock().unwrap();
+            // Nie zwei Server auf demselben Port: sonst bekommt nur einer die Spieler, der andere
+            // ist unerreichbar (z. B. Rest eines Umzugs oder doppelt eingetragene Ports).
+            if let Some(port) = port_conflict(&leases, container_id, host_ip, &ports) {
+                bail!("Port {port} wird auf diesem Node schon von einem anderen laufenden Server benutzt");
+            }
             let ip = self.allocate_ip(&leases)?;
             let ip6 = self.ipv6_enabled().then(|| ula_for(ip));
             let lease = Lease {
@@ -584,6 +589,20 @@ impl Network {
         self.docker_compat().await;
         Ok(())
     }
+}
+
+/// Ist `0.0.0.0` (oder leer) – gilt dann für alle Adressen des Nodes.
+fn any_ip(ip: &str) -> bool {
+    ip.is_empty() || ip == "0.0.0.0"
+}
+
+/// Erster Port aus `ports`, den schon ein anderer Container auf derselben (oder jeder) Adresse
+/// weitergeleitet bekommt.
+fn port_conflict(leases: &HashMap<String, Lease>, me: &str, host_ip: &str, ports: &[u16]) -> Option<u16> {
+    leases
+        .iter()
+        .filter(|(id, l)| id.as_str() != me && (any_ip(host_ip) || any_ip(&l.host_ip) || l.host_ip == host_ip))
+        .find_map(|(_, l)| ports.iter().copied().find(|p| l.ports.contains(p)))
 }
 
 /// Erzeugt die komplette nftables-Tabelle (wird atomar ersetzt).
@@ -802,6 +821,29 @@ mod tests {
     fn veth_names_fit_kernel_limit() {
         assert!(veth_name("a0000000000040008000000000000001-install").len() <= 15);
         assert_ne!(veth_name("a"), veth_name("a-install"));
+    }
+
+    #[test]
+    fn finds_port_conflicts() {
+        let lease = |host_ip: &str, ports: Vec<u16>| Lease {
+            ip: "10.88.0.2".parse().unwrap(),
+            netns: "nx".into(),
+            host_ip: host_ip.into(),
+            ports,
+            ip6: None,
+        };
+        let mut l = HashMap::new();
+        l.insert("a".to_string(), lease("0.0.0.0", vec![25565, 25566]));
+        l.insert("b".to_string(), lease("94.0.0.5", vec![27015]));
+        // Gleicher Port auf „alle Adressen“ bzw. derselben Adresse: Konflikt.
+        assert_eq!(port_conflict(&l, "c", "0.0.0.0", &[25566]), Some(25566));
+        assert_eq!(port_conflict(&l, "c", "94.0.0.5", &[25565]), Some(25565));
+        assert_eq!(port_conflict(&l, "c", "0.0.0.0", &[27015]), Some(27015));
+        assert_eq!(port_conflict(&l, "c", "94.0.0.5", &[27015]), Some(27015));
+        // Andere Adresse, freier Port oder der eigene (Neustart): kein Konflikt.
+        assert_eq!(port_conflict(&l, "c", "94.0.0.6", &[27015]), None);
+        assert_eq!(port_conflict(&l, "c", "0.0.0.0", &[25570]), None);
+        assert_eq!(port_conflict(&l, "a", "0.0.0.0", &[25565]), None);
     }
 
     #[test]

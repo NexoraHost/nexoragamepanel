@@ -141,6 +141,7 @@ export const en_backend: Record<string, string> = {
   'Image gehört nicht zum Gem': 'Image does not belong to the Gem',
   'Gem ohne Image': 'Gem has no image',
   'Nicht genug freie Ports auf dem Node': 'Not enough free ports on the node',
+  'Auf dem Node ist kein passender Port mehr frei – bitte zuerst Ports hinzufügen': 'No suitable free port left on the node – please add ports first',
   'Name 1–64 Zeichen, Beschreibung höchstens 500 Zeichen': 'Name 1–64 characters, description at most 500 characters',
   'RAM ab 128 MB, CPU 0–100000 %, Speicher ≥ 0 MB (0 = unbegrenzt)': 'RAM from 128 MB, CPU 0–100000 %, disk ≥ 0 MB (0 = unlimited)',
   'Dieses Image gehört nicht zum Gem des Servers': 'This image does not belong to the server\'s Gem',
