@@ -4,29 +4,108 @@ slug: pterodactyl
 ---
 # Umzug von Pterodactyl und Pelican
 
-NexoraGamePanel übernimmt **Benutzer, Eggs (als Gems), Server und ihre Dateien** direkt aus einem laufenden Pterodactyl- oder Pelican-Panel. Pterodactyl bleibt dabei unverändert. Du kannst den Umzug in Ruhe testen und beliebig oft wiederholen – schon übernommene Benutzer und Server werden übersprungen.
+NexoraGamePanel übernimmt **Benutzer, Eggs (als Gems), Server und ihre Dateien** direkt aus einem laufenden Pterodactyl- oder Pelican-Panel. Dein altes Panel bleibt dabei unverändert. Du kannst den Umzug in Ruhe testen und beliebig oft wiederholen – schon übernommene Benutzer und Server werden übersprungen.
 
-## Vorbereitung
+Diese Anleitung führt dich Schritt für Schritt vom alten zum neuen Panel. Für die meisten Hoster dauert das etwa eine Stunde plus die Zeit zum Kopieren der Spielstände.
 
-1. NexoraGamePanel [installieren](installation.html) und mindestens einen [Node](nodes.html) verbinden.
-2. In Pterodactyl zwei Schlüssel anlegen:
-    - **Application-API-Schlüssel** (`ptla_…`) unter *Admin → Application API*. Lesen reicht für Benutzer, Nodes, Eggs und Server.
-    - **Client-API-Schlüssel** (`ptlc_…`) eines Root-Admins unter *Konto → API-Zugangsdaten*. Nur nötig, wenn auch die Dateien der Server umziehen sollen.
+## Was übernommen wird
 
-## Ablauf
+| Wird übernommen | Wird nicht übernommen |
+|---|---|
+| Benutzer mit Name und E-Mail | Passwörter – Kunden setzen sie per E-Mail-Link neu |
+| Eggs, die von Servern benutzt werden (als Gems) | Unterbenutzer |
+| Server mit RAM, CPU, Speicher, Anzahl Backups und Datenbanken | Zeitpläne |
+| Startvariablen der Server | Datenbanken und ihre Inhalte |
+| Anzahl der Ports pro Server | alte IP-Adressen und Ports |
+| gesperrte Server bleiben gesperrt | vorhandene Backups |
+| alle Dateien und Welten (optional) | API-Schlüssel |
+
+## Überblick
+
+| Schritt | Dauer |
+|---|---|
+| 1. Vorbereitung: Panel, Node, E-Mail, Firewall | ca. 20 Minuten |
+| 2. Schlüssel in Pterodactyl anlegen | 5 Minuten |
+| 3. Probelauf mit einem Server | ca. 15 Minuten |
+| 4. Alle Server übernehmen | je nach Datenmenge |
+| 5. Kunden informieren | 5 Minuten |
+| 6. Umschalten und altes Panel abschalten | wenn alles läuft |
+
+## Schritt 1: Vorbereitung
+
+1. **NexoraGamePanel [installieren](installation.html)** – am besten auf einem eigenen Server oder einer eigenen VM. Pterodactyl kann parallel weiterlaufen.
+2. **Mindestens einen [Node](nodes.html) verbinden.** Du kannst neue Maschinen nehmen oder eine bestehende Pterodactyl-Maschine. Docker und Wings dürfen dort weiterlaufen, solange die Ports nicht doppelt benutzt werden. Am saubersten ist eine eigene Maschine pro Panel.
+3. **Genug Platz einplanen:** Der Node braucht so viel RAM und Speicher wie die Server, die du übernimmst, plus Platz für das Archiv beim Kopieren.
+4. **Ports freigeben:** Der Node vergibt Ports aus seinem Bereich (Standard 25565–26565). Gib diesen Bereich einmal in der Firewall des Nodes und beim Anbieter frei, für **TCP und UDP**.
+5. **E-Mail einrichten** unter *Einstellungen → E-Mail*, damit Kunden den Link zum Passwort-Setzen bekommen. Schick dir zum Test eine Mail.
+6. **Design anpassen** unter *Einstellungen → Design* – Logo, Farben, Startseite. So sehen die Kunden beim ersten Login gleich deine Marke.
+
+## Schritt 2: Schlüssel in Pterodactyl anlegen
+
+- **Application-API-Schlüssel** (`ptla_…`) unter *Admin → Application API*. Lesen reicht für Benutzer, Nodes, Eggs und Server.
+- **Client-API-Schlüssel** (`ptlc_…`) eines Root-Admins unter *Konto → API-Zugangsdaten*. Nur nötig, wenn auch die Dateien der Server umziehen sollen.
+
+Bei Pelican heißen die Menüpunkte ähnlich. Lösche beide Schlüssel nach dem Umzug wieder.
+
+## Schritt 3: Probelauf mit einem Server
+
+Nimm zuerst einen eigenen Testserver oder einen kleinen Kundenserver.
 
 Im NexoraGamePanel unter **Verwaltung → Umzug**:
 
-1. **Verbindung:** Adresse des Pterodactyl-Panels und die Schlüssel eintragen, *Prüfen* klicken.
-2. **Nodes zuordnen:** Jedem Pterodactyl-Node einen Node im NexoraGamePanel zuweisen – oder „nicht übernehmen“.
-3. **Server wählen:** alle oder einzelne, filterbar nach Node, Spiel oder Besitzer.
-4. **Optionen:** Dateien mit übernehmen, Kunden per E-Mail einen Link zum Festlegen des Passworts schicken.
+1. **Verbindung:** Adresse des alten Panels und die Schlüssel eintragen, *Prüfen* klicken.
+2. **Nodes zuordnen:** Jedem alten Node einen Node im NexoraGamePanel zuweisen – oder „nicht übernehmen“.
+3. **Server wählen:** nur den einen Testserver.
+4. **Optionen:** Dateien mit übernehmen. E-Mails an Kunden beim Probelauf **noch nicht** verschicken.
 5. **Umzug starten** – der Fortschritt wird live angezeigt.
+
+Danach den Server im neuen Panel starten und prüfen:
+
+- Startet er ohne Fehler in der Konsole?
+- Kannst du dich mit der **neuen Adresse** aus dem Spiel verbinden?
+- Sind Welt, Einstellungen und Mods da?
+
+Klappt etwas nicht, lösche den Server im neuen Panel, passe Gem oder Node an und starte den Umzug erneut. Ein gelöschter Server wird beim nächsten Lauf wieder komplett übernommen.
+
+## Schritt 4: Alle Server übernehmen
+
+1. Unter **Verwaltung → Umzug** alle Server wählen (oder Node für Node).
+2. **Dateien mit übernehmen** und **E-Mails an Kunden** einschalten.
+3. Starten. Die übernommenen Server bleiben **gestoppt**, bis du sie startest.
+
+Tipp: Bei großen Welten Node für Node vorgehen, zum Beispiel nachts, wenn wenige Spieler online sind.
+
+## Schritt 5: Kunden informieren
+
+Jeder Server bekommt eine **neue Adresse** (IP und Port). Die neuen Adressen stehen im Umzugs-Protokoll und unter *Server* in der Verwaltung. Eine Vorlage für deine Ankündigung:
+
+> **Wir ziehen auf ein neues Gameserver-Panel um.**
+> Am *[Datum]* zwischen *[Uhrzeit]* und *[Uhrzeit]* ziehen alle Gameserver auf unser neues Panel um. Deine Welten und Einstellungen kommen mit.
+>
+> - Du bekommst eine E-Mail mit einem Link, über den du dein Passwort für das neue Panel festlegst.
+> - Dein Server hat danach eine **neue Adresse**. Du findest sie nach dem Login im neuen Panel.
+> - Das neue Panel erreichst du unter *[panel.deine-firma.de]*.
+>
+> Fragen? Melde dich einfach bei uns.
+
+## Schritt 6: Umschalten
+
+Damit kein Spielstand verloren geht, den du nach dem Kopieren noch geändert hast:
+
+1. Den Server im **alten** Panel stoppen.
+2. Den schon übernommenen Server im **neuen** Panel löschen.
+3. Den Umzug für diesen Server noch einmal starten – jetzt mit dem neuesten Stand.
+4. Den Server im neuen Panel starten.
+
+Bei wenigen, kleinen Servern kannst du auch gleich so vorgehen: alle alten Server stoppen, dann erst übernehmen.
+
+Wenn alle Server laufen und deine Kunden sich anmelden können, kannst du das alte Panel abschalten. Lösche vorher die API-Schlüssel aus Schritt 2.
 
 ## Gut zu wissen
 
-- **Passwörter** lassen sich aus Pterodactyl nicht übernehmen. Kunden setzen ihr Passwort über den Link aus der E-Mail neu (E-Mail-Versand vorher unter *Einstellungen → E-Mail* einrichten).
-- **Neue Adressen:** Server bekommen Ports aus dem Bereich deiner Nodes. Teile deinen Kunden die neuen Adressen mit.
-- **Server bleiben gestoppt**, bis du sie startest. So kannst du in Ruhe prüfen und das alte Panel erst danach abschalten.
-- **Eggs** werden zu Gems und sind danach unter *Gems* änderbar. Für viele Spiele gibt es zusätzlich fertige, mitgelieferte Gems.
-- **Dateien** packt Pterodactyl zu einem Archiv, das NexoraGamePanel direkt an den Node weiterreicht. Bei großen Welten kann das dauern.
+- **Passwörter** lassen sich aus Pterodactyl nicht übernehmen. Kunden setzen ihr Passwort über den Link aus der E-Mail neu. Hat ein Kunde die Mail nicht bekommen, schickst du sie unter *Benutzer → Passwort-Link* erneut.
+- **Schon vorhandene Konten:** Gibt es im neuen Panel schon ein Konto mit derselben E-Mail, wird dieses benutzt.
+- **Eggs** werden zu Gems in der Kategorie „Pterodactyl“ und sind danach unter *Gems* änderbar. Für viele Spiele gibt es zusätzlich fertige, mitgelieferte Gems, auf die du einen Server später per Spielwechsel umstellen kannst.
+- **Dateien** packt Pterodactyl zu einem Archiv, das NexoraGamePanel direkt an den Node weiterreicht. Bei großen Welten kann das dauern. Klappt das Kopieren nicht, wird der Server wieder entfernt, damit ein erneuter Lauf ihn vollständig holt.
+- **Unterbenutzer, Zeitpläne und Datenbanken** legst du im neuen Panel neu an. Datenbank-Inhalte exportierst du vorher im alten Panel (z. B. mit phpMyAdmin) und importierst sie danach.
+- **WHMCS:** Stelle deine Produkte auf das mitgelieferte NexoraGamePanel-Modul um (`integrations/whmcs`). Neue Bestellungen laufen dann direkt über das neue Panel.

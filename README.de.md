@@ -1,18 +1,85 @@
-# NexoraGamePanel
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/NexoraGamePanel-Logo-B-dark.png">
+    <img src="branding/logo/NexoraGamePanel-Logo-B-light.png" alt="NexoraGamePanel" width="420">
+  </picture>
+</p>
 
-[English](README.md) · **Deutsch**
+<p align="center">
+  <b>Das freie Gameserver-Panel für Hoster und Communities.</b><br>
+  Rust + React · ohne Docker · über 70 Spiele dabei · Umstieg von Pterodactyl in einer Stunde
+</p>
 
-Freies Gameserver-Panel für Hoster und Communities: Weboberfläche und API in Rust und React, mit eigenem Node-Daemon. Docker wird nicht gebraucht, die Gameserver laufen mit `crun`, eigenem Netzwerk und Ressourcen-Limits.
+<p align="center">
+  <a href="https://demo.nexoragamepanel.com"><b>Live-Demo</b></a> ·
+  <a href="https://nexoragamepanel.com">Projektseite</a> ·
+  <a href="https://nexoragamepanel.com/docs/de/index.html">Doku</a> ·
+  <a href="https://nexoragamepanel.com/docs/de/pterodactyl.html">Umstieg von Pterodactyl</a> ·
+  <a href="README.md">English</a>
+</p>
 
-Ein Projekt von [NexoraHost](https://nexorahost.com) – dort läuft es auch im eigenen Hosting-Betrieb. Projektseite: [nexoragamepanel.com](https://nexoragamepanel.com) · Live-Demo: [demo.nexoragamepanel.com](https://demo.nexoragamepanel.com) · Doku: [nexoragamepanel.com/docs](https://nexoragamepanel.com/docs/de/index.html)
+<p align="center">
+  <a href="https://github.com/nexorahost/nexoragamepanel/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/nexorahost/nexoragamepanel?label=release"></a>
+  <a href="LICENSE"><img alt="Lizenz AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-blue"></a>
+  <a href="https://github.com/nexorahost/nexoragamepanel/stargazers"><img alt="GitHub-Sterne" src="https://img.shields.io/github/stars/nexorahost/nexoragamepanel?style=flat"></a>
+</p>
 
-Lizenz: [AGPL-3.0](LICENSE). Du darfst es frei nutzen, verändern und weitergeben. Wer eine veränderte Version für andere betreibt, zum Beispiel als Hoster, muss deren Quellcode ebenfalls unter der AGPL bereitstellen.
+<p align="center">
+  <img src="site/img/kunde_server.webp" alt="Serverseite mit Live-Konsole und Statistik" width="900">
+</p>
+
+NexoraGamePanel ist ein komplettes Gameserver-Panel: Weboberfläche und API in Rust und React, mit eigenem Node-Daemon. Die Gameserver laufen direkt mit `crun` und cgroups v2 – ohne Docker, mit weniger Overhead und mehr Servern pro Maschine. Ein einziger Befehl installiert alles, auch PostgreSQL und SSL.
+
+Ein Projekt von [NexoraHost](https://nexorahost.com) – dort läuft es im eigenen Hosting-Betrieb mit echten Kunden. Lizenz: [AGPL-3.0](LICENSE). Du darfst es frei nutzen, verändern und weitergeben. Wer eine veränderte Version für andere betreibt, zum Beispiel als Hoster, muss deren Quellcode ebenfalls unter der AGPL bereitstellen.
+
+## Warum NexoraGamePanel?
+
+- **Kein Docker.** Schlanke Container mit `crun`, jeder Kunde in eigenem Netz und Namespace.
+- **Über 70 Spiele fertig dabei** – Minecraft, ARK, Rust, Palworld, Valheim, DayZ und viele mehr. Pterodactyl- und Pelican-Eggs lassen sich importieren.
+- **Umstieg in einer Stunde.** Die eingebaute Umzugshilfe übernimmt Benutzer, Eggs, Server und Dateien direkt aus Pterodactyl oder Pelican. Das alte Panel bleibt unverändert.
+- **Deine Marke.** Design-Studio mit Live-Vorschau: Farben, Logos, Login-Seite und eine Kunden-Startseite aus Bausteinen. Ohne Code-Änderungen.
+- **Für den Hosting-Betrieb gebaut.** WHMCS-Modul, REST-API, Webhooks, Login-Links, mehrere Nodes mit automatischer Platzierung und Server-Umzug.
+- **Updates per Klick.** Signierte Releases für Panel und Nodes – laufende Server bleiben online.
+- **Keine Lizenzschlüssel, keine Limits** bei Nodes, Servern oder Kunden.
+
+## Bilder
+
+Selbst ausprobieren in der [Live-Demo](https://demo.nexoragamepanel.com), als Hoster oder als Kunde.
+
+| Kunden-Startseite | Verwaltung |
+|---|---|
+| <img src="site/img/kunde_home.webp" alt="Kunden-Startseite"> | <img src="site/img/admin_overview.webp" alt="Verwaltung"> |
+| **Design-Studio** | **Auf dem Handy** |
+| <img src="site/img/admin_design.webp" alt="Design-Studio"> | <img src="site/img/kunde_mobile.webp" alt="Handy-Ansicht" width="260"> |
+
+## Im Vergleich mit Pterodactyl und Pelican
+
+Pterodactyl und Pelican sind gute Projekte mit großen Communities. NexoraGamePanel geht einen anderen Weg:
+
+| | NexoraGamePanel | Pterodactyl | Pelican |
+|---|---|---|---|
+| Panel / Daemon | Rust + React / Rust | PHP (Laravel) + React / Go (Wings) | PHP (Laravel, Filament) / Go (Wings) |
+| Gameserver laufen mit | `crun` direkt, **ohne Docker** | Docker | Docker |
+| Installation | **ein Befehl**, Einrichtung im Browser | mehrere manuelle Schritte | mehrere manuelle Schritte |
+| Spiele | über 70 Gems dabei, Eggs importierbar | Eggs (große Community-Sammlung) | Eggs (große Community-Sammlung) |
+| Eigenes Design | **eingebautes Design-Studio** | Themes per Code-Änderung oder Addon | Themes und Plugins |
+| Abrechnung | WHMCS-Modul dabei | Community-Module | Community-Module |
+| Community | neu und wachsend | **sehr groß** | groß |
+| Lizenz | AGPL-3.0 | MIT | AGPL-3.0 |
+
+Du nutzt eins davon? Hier ist die [Umzugs-Anleitung](https://nexoragamepanel.com/docs/de/pterodactyl.html).
+
+## Was steckt drin
 
 | Komponente | Läuft auf | Aufgabe |
 |---|---|---|
 | `nexo-panel` | Panel-Server | Weboberfläche, REST-API, Benutzer, Abrechnungsanbindung (WHMCS-Modul) |
 | `nexo-node` | Gameserver-Maschinen | startet Server mit crun, Netzwerk-Isolation, Backups, SFTP |
 | `gems/` | im Panel eingebettet | über 70 fertige Spiele-Vorlagen (Minecraft, ARK, Rust, Palworld, Valheim …) |
+
+- **Kundenbereich:** Konsole, Dateimanager, SFTP, Unterbenutzer, Datenbanken, Zeitpläne, Mods, Spielwechsel.
+- **Backups:** zstd, lokal oder auf S3, dazu tägliche Backups der Panel-Datenbank.
+- **Anbindungen:** REST-API, Webhooks, Login-Links, einbettbare Konsole und Dateimanager, WHMCS-Modul.
 
 ## Installation
 
