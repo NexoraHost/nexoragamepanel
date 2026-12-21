@@ -412,6 +412,8 @@ impl Manager {
         });
         tokio::io::copy(&mut out, &mut file).await?;
         file.sync_all().await?;
+        // Das Archiv braucht danach niemand im RAM – nicht im Datei-Cache behalten.
+        crate::cache::forget(&file);
         let status = child.wait().await?;
         let stderr = errs.await.unwrap_or_default();
         // 0 = ok, 1 = Dateien haben sich beim Lesen geändert (Server läuft) – beides brauchbar.
@@ -473,6 +475,7 @@ impl Manager {
                 f.write_all(&chunk).await?;
             }
             f.sync_all().await?;
+            crate::cache::forget(&f);
             anyhow::ensure!(size > 0, "leeres Archiv");
             tokio::fs::rename(&part, &target).await?;
             anyhow::Ok(size)
