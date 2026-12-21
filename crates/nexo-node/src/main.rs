@@ -7,6 +7,7 @@ mod api;
 mod apparmor;
 mod archive;
 mod backup;
+mod cache;
 mod config;
 mod configfiles;
 mod database;
@@ -94,9 +95,11 @@ async fn daemon(args: Vec<String>) -> anyhow::Result<()> {
         cfg.token.clone(),
     )?);
     let (sftp_bind, sftp_key) = (cfg.sftp_bind.clone(), cfg.tls_dir.join("sftp_host_ed25519"));
+    cache::load(&cfg.data_root);
     let mgr = server::Manager::new(cfg).await?;
     let _ = mgr.panel.set(panel.clone());
     api::spawn_cpu_sampler();
+    cache::spawn();
     if sftp_bind != "off" {
         let (mgr, panel) = (mgr.clone(), panel.clone());
         tokio::spawn(async move {

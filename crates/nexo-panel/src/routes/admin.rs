@@ -148,6 +148,9 @@ struct NodePatch {
     cpu_class: Option<String>,
     /// Überbuchung in Prozent (100 = keine, bis zum eingestellten Maximum).
     overbook_percent: Option<i32>,
+    /// Datei-Cache höchstens so viel Prozent vom RAM (0 = aus, 10–90). Wichtig für Nodes als VM,
+    /// deren Host den Cache als belegten RAM zählt. Gespeichert wird auf dem Node selbst.
+    cache_limit_percent: Option<u8>,
 }
 
 async fn update_node(AdminUser(admin): AdminUser, State(s): State<AppState>, Path(id): Path<Uuid>, Json(p): Json<NodePatch>) -> ApiResult<StatusCode> {
@@ -155,6 +158,16 @@ async fn update_node(AdminUser(admin): AdminUser, State(s): State<AppState>, Pat
         s.node(id).await?.put_json("/api/network", &json!({ "ipv6": on })).await?;
         crate::routes::servers::forget_ipv6(id);
         s.audit(Some(admin.id), None, "node.ipv6", json!({ "node": id, "ipv6": on })).await;
+    }
+    if let Some(pct) = p.cache_limit_percent {
+        if !(pct == 0 || (10..=90).contains(&pct)) {
+            return Err(bad("Cache-Grenze: 0 (aus) oder 10–90 %"));
+        }
+        match s.node(id).await?.put_json("/api/cache", &json!({ "limit_percent": pct })).await {
+            Err(ApiError::NotFound) => return Err(ApiError::Conflict("Der Node kennt diese Einstellung noch nicht – bitte zuerst den Node aktualisieren".into())),
+            r => r?,
+        };
+        s.audit(Some(admin.id), None, "node.cache_limit", json!({ "node": id, "percent": pct })).await;
     }
     let cpu_class = match p.cpu_class.as_deref() {
         None => None,
@@ -1087,6 +1100,25 @@ struct ServerPatch {
     /// CPU-Klasse wechseln (`standard` | `performance` | `highend`; leer/`any` = unverändert).
     /// Liegt der Server auf einem Node einer anderen Klasse, zieht er mit dem neuen Paket um.
     cpu_class: Option<String>,
+    /// Kennung im Shop, z. B. `whmcs-service-123` (leer = keine). Damit findet z. B. das
+    /// WHMCS-Modul den Server eines bestehenden Dienstes – nötig nach einem Umzug von Pterodactyl.
+    external_id: Option<String>,
+}
+
+/// Externe ID eines Servers setzen oder entfernen (leer). Server im Papierkorb geben sie frei.
+async fn set_server_external_id(s: &AppState, id: Uuid, ext: &str) -> ApiResult<()> {
+    let ext = ext.trim();
+    let ext = (!ext.is_empty()).then(|| ext.to_string());
+    valid_external_id(&ext)?;
+    if let Some(e) = &ext {
+        let taken: Option<(String,)> = sqlx::query_as("SELECT name FROM servers WHERE tenant_id = $1 AND external_id = $2 AND id <> $3").bind(s.tenant_id).bind(e).bind(id).fetch_optional(&s.db).await?;
+        if let Some((other,)) = taken {
+            return Err(ApiError::Conflict(format!("Die externe ID „{e}“ hat schon der Server „{other}“")));
+        }
+        sqlx::query("UPDATE servers_all SET external_id = NULL WHERE tenant_id = $1 AND external_id = $2 AND deleted_at IS NOT NULL").bind(s.tenant_id).bind(e).execute(&s.db).await?;
+    }
+    sqlx::query("UPDATE servers SET external_id = $3 WHERE id = $1 AND tenant_id = $2").bind(id).bind(s.tenant_id).bind(&ext).execute(&s.db).await?;
+    Ok(())
 }
 
 /// Name/Beschreibung und Ressourcen ändern (Up-/Downgrade). Bei laufenden Servern wirken neue
@@ -1097,6 +1129,9 @@ async fn update_server(AdminUser(admin): AdminUser, State(s): State<AppState>, P
     // gelten die Werte als Gesamtpaket (wie gebucht) – der Hauptserver bekommt den Rest.
     let (parent_id, split_limit): (Option<Uuid>, i32) =
         sqlx::query_as("SELECT parent_id, split_limit FROM servers WHERE id = $1 AND tenant_id = $2").bind(id).bind(s.tenant_id).fetch_optional(&s.db).await?.ok_or(ApiError::NotFound)?;
+    if let Some(ext) = p.external_id.take() {
+        set_server_external_id(&s, id, &ext).await?;
+    }
     let touches_limits = p.memory_mb.is_some() || p.cpu_percent.is_some() || p.disk_mb.is_some() || p.backup_limit.is_some() || p.database_limit.is_some();
     if parent_id.is_some() && touches_limits {
         return Err(ApiError::Conflict("Das ist ein Unterserver – Ressourcen bitte am Hauptserver ändern (Gesamtpaket)".into()));

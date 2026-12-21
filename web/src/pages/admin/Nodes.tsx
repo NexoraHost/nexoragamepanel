@@ -21,7 +21,7 @@ type Node = {
   online: boolean
   cpu?: NodeCpu
   overbook?: Overbook
-  system: { version: string; network_mode: string; host: { cpus: number; memory_mb: number }; quota?: 'kernel' | 'measured'; apparmor?: boolean; usage?: { memory_total_mb: number; memory_used_mb: number; load1: number; disk_used_mb?: number; disk_total_mb?: number }; ipv6?: { enabled: boolean; addresses: string[] }; firewall?: 'ufw' | 'firewalld' | 'nftables' | 'none'; api_allow?: { restricted: boolean; local_only: boolean; caller: string } } | null
+  system: { version: string; network_mode: string; host: { cpus: number; memory_mb: number }; quota?: 'kernel' | 'measured'; apparmor?: boolean; usage?: { memory_total_mb: number; memory_used_mb: number; memory_cache_mb?: number; file_cache_mb?: number; load1: number; disk_used_mb?: number; disk_total_mb?: number }; ipv6?: { enabled: boolean; addresses: string[] }; firewall?: 'ufw' | 'firewalld' | 'nftables' | 'none'; api_allow?: { restricted: boolean; local_only: boolean; caller: string }; cache_limit_percent?: number } | null
 }
 
 type Recommendation = { level: 'wait' | 'ok' | 'raise' | 'lower'; percent: number; text: string }
@@ -182,6 +182,37 @@ function MemoryLimit({ n, onChange }: { n: Node; onChange: () => void }) {
     <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
       <span>{t('Vergebbar: {v} von {p} physisch', { v: gb(n.memory_mb), p: phys ? gb(phys) : '?' })}{phys ? ` · ${t('{n} % Reserve fürs System', { n: Math.max(0, Math.round((1 - n.memory_mb / phys) * 100)) })}` : ''}</span>
       <button type="button" onClick={edit} className="text-accent hover:underline">{t('Ändern')}</button>
+    </p>
+  )
+}
+
+/** Datei-Cache begrenzen – wichtig, wenn der Node als VM läuft und der Host den Cache als belegt zählt. */
+function CacheLimit({ n, onChange }: { n: Node; onChange: () => void }) {
+  const use = n.system?.usage
+  const limit = n.system?.cache_limit_percent
+  if (!use || limit == null) return null
+  const cache = use.file_cache_mb ?? use.memory_cache_mb ?? 0
+  const pct = use.memory_total_mb ? Math.round((cache / use.memory_total_mb) * 100) : 0
+  async function change(v: number) {
+    try {
+      await api.patch(`/api/admin/nodes/${n.id}`, { cache_limit_percent: v })
+      onChange()
+    } catch (e) {
+      alert((e as Error).message)
+    }
+  }
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <span title={t('Linux nutzt freien RAM als Zwischenspeicher für Dateien. Für die Gameserver ist das harmlos, aber VM-Hosts wie Proxmox zählen ihn als belegten RAM. Mit einer Grenze gibt der Node den Cache frei, sobald er größer wird.')}>
+        {t('Datei-Cache: {v} ({p} % vom RAM)', { v: gb(cache), p: pct })}
+      </span>
+      <label className="flex items-center gap-1">
+        {t('höchstens')}
+        <select className="rounded border border-line bg-surface px-1 py-0.5 text-xs" value={limit} onChange={(e) => change(Number(e.target.value))} aria-label={t('Grenze für den Datei-Cache')}>
+          <option value={0}>{t('ohne Grenze')}</option>
+          {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((v) => <option key={v} value={v}>{v} %</option>)}
+        </select>
+      </label>
     </p>
   )
 }
@@ -842,6 +873,7 @@ export default function Nodes() {
                   <Meter label={t('Platte (gesamt, inkl. System und Images)')} value={n.system.usage.disk_used_mb ?? 0} max={n.system.usage.disk_total_mb} detail={`${gb(n.system.usage.disk_used_mb ?? 0)} / ${gb(n.system.usage.disk_total_mb)}`} />
                 ) : null}
                 <MemoryLimit n={n} onChange={load} />
+                <CacheLimit n={n} onChange={load} />
                 <Meter label={t('RAM vergeben')} value={n.memory_used_mb} max={n.overbook?.capacity_mb || n.memory_mb} detail={`${n.memory_used_mb} / ${n.overbook?.capacity_mb ?? n.memory_mb} MB${n.overbook && n.overbook.percent > 100 ? ` ${t('(physisch {n} MB)', { n: n.memory_mb })}` : ''}`} />
                 <Meter label={t('Ports belegt')} value={n.ports_total - n.ports_free} max={n.ports_total || 1} detail={`${n.ports_total - n.ports_free} / ${n.ports_total}`} />
               </div>

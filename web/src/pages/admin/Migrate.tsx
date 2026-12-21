@@ -9,8 +9,9 @@ type Overview = {
   nodes: { id: number; name: string; fqdn: string }[]
   servers: Srv[]
   files: boolean
+  whmcs: number
 }
-type Srv = { id: number; name: string; owner: string | null; node_id: number; node: string | null; game?: string | null; memory_mb: number; disk_mb: number; suspended: boolean; imported: boolean }
+type Srv = { id: number; name: string; owner: string | null; node_id: number; node: string | null; game?: string | null; memory_mb: number; disk_mb: number; suspended: boolean; imported: boolean; whmcs_service?: number | null; whmcs_linked?: boolean }
 type Job = { state: 'running' | 'ok' | 'failed'; phase: string; done: number; total: number; log: string[]; errors: string[] } | null
 
 export default function Migrate() {
@@ -24,7 +25,7 @@ export default function Migrate() {
   const [q, setQ] = useState('')
   const [nodeFilter, setNodeFilter] = useState('')
   const [gameFilter, setGameFilter] = useState('')
-  const [opts, setOpts] = useState({ copy_files: true, send_mails: true })
+  const [opts, setOpts] = useState({ copy_files: true, send_mails: true, whmcs_ids: false })
   const [job, setJob] = useState<Job>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -51,7 +52,7 @@ export default function Migrate() {
       setQ('')
       setNodeFilter('')
       setGameFilter('')
-      setOpts((x) => ({ ...x, copy_files: o.files }))
+      setOpts((x) => ({ ...x, copy_files: o.files, whmcs_ids: o.whmcs > 0 }))
       setMap(Object.fromEntries(o.nodes.map((n) => [String(n.id), nodes[0]?.id ?? ''])))
     } catch (err) {
       setError((err as Error).message)
@@ -65,6 +66,8 @@ export default function Migrate() {
   const available = useMemo(() => (ov?.servers ?? []).filter((s) => !s.imported && mapped(s)), [ov, map]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickedOk = picked.filter((id) => available.some((s) => s.id === id))
   const count = mode === 'all' ? available.length : pickedOk.length
+  // Schon übernommene Server, die noch mit ihrem WHMCS-Dienst verknüpft werden können (nur „alle“).
+  const relink = mode === 'all' && opts.whmcs_ids ? (ov?.servers ?? []).filter((s) => s.imported && s.whmcs_service && !s.whmcs_linked && mapped(s)).length : 0
   const games = useMemo(() => [...new Set((ov?.servers ?? []).map((s) => s.game).filter((g): g is string => !!g))].sort(), [ov])
   const visible = (ov?.servers ?? []).filter((s) => {
     const needle = q.trim().toLowerCase()
@@ -194,10 +197,11 @@ export default function Migrate() {
               </div>
               <div className="space-y-2 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent" checked={opts.copy_files} disabled={!ov.files} onChange={(e) => setOpts({ ...opts, copy_files: e.target.checked })} /> {t('Dateien übernehmen')} {!ov.files && <span className="text-xs text-muted">{t('(Client-API-Schlüssel fehlt)')}</span>}</label>
+                {ov.whmcs > 0 && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 accent-accent" checked={opts.whmcs_ids} onChange={(e) => setOpts({ ...opts, whmcs_ids: e.target.checked })} /> <span>{t('Mit WHMCS verknüpfen')} <span className="block text-xs text-muted">{t('{n} Server haben eine WHMCS-Dienstnummer aus dem Pterodactyl-Modul. Nach dem Umstellen deiner WHMCS-Produkte auf das NexoraGamePanel-Modul findet WHMCS diese Server wieder.', { n: ov.whmcs })}</span></span></label>}
                 <label className="flex items-center gap-2"><input type="checkbox" className="accent-accent" checked={opts.send_mails} onChange={(e) => setOpts({ ...opts, send_mails: e.target.checked })} /> {t('Neuen Kunden einen Link zum Passwort-Setzen schicken')} <span className="text-xs text-muted">{t('(braucht E-Mail-Versand)')}</span></label>
               </div>
               <Alert kind="info">{t('Die Server bekommen neue Adressen (Ports deiner Nodes) und bleiben gestoppt, bis du sie startest. Passwörter lassen sich aus Pterodactyl nicht übernehmen.')}</Alert>
-              <div className="flex justify-end"><Button icon={<Truck className="size-4" />} disabled={!count || job?.state === 'running'} onClick={start}>{mode === 'all' ? t('Alle {n} Server übernehmen', { n: count }) : count === 1 ? t('1 Server übernehmen') : t('{n} Server übernehmen', { n: count })}</Button></div>
+              <div className="flex justify-end"><Button icon={<Truck className="size-4" />} disabled={(!count && !relink) || job?.state === 'running'} onClick={start}>{mode === 'all' && !count && relink ? t('{n} übernommene Server mit WHMCS verknüpfen', { n: relink }) : mode === 'all' ? t('Alle {n} Server übernehmen', { n: count }) : count === 1 ? t('1 Server übernehmen') : t('{n} Server übernehmen', { n: count })}</Button></div>
             </div>
           </Card>
         )}

@@ -113,6 +113,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/images/prefetch", post(prefetch_images))
         .route("/api/panel", axum::routing::put(set_panel))
         .route("/api/network", axum::routing::put(set_network))
+        .route("/api/cache", axum::routing::put(set_cache))
         .route("/api/servers", get(list_servers).post(create_server))
         .route("/api/status", get(status_all))
         .route(
@@ -307,6 +308,7 @@ async fn system(State(s): State<AppState>, ConnectInfo(peer): ConnectInfo<std::n
         "ipv6": { "enabled": s.mgr.ipv6_enabled(), "addresses": crate::net::Network::public_ipv6() },
         "listen_ports": host_listen_ports(),
         "reserved_ports": s.mgr.reserved_ports(),
+        "cache_limit_percent": crate::cache::limit(),
     }))
 }
 
@@ -348,6 +350,8 @@ fn host_usage(data_root: &std::path::Path) -> Value {
         "memory_total_mb": total / 1024, "memory_used_mb": total.saturating_sub(available) / 1024,
         // Datei-Zwischenspeicher: gibt Linux bei Bedarf sofort frei. Belegt + Cache = was Proxmox als „verwendet“ zeigt.
         "memory_cache_mb": available.saturating_sub(free) / 1024, "load1": load1,
+        // Datei-Cache, wie ihn die Cache-Grenze misst (siehe cache.rs).
+        "file_cache_mb": crate::cache::usage_kb(&meminfo).0 / 1024,
         "cpu_percent": cpu_percent(), "disk_total_mb": disk_total >> 20, "disk_used_mb": disk_used >> 20,
         "net_rx_bytes": rx, "net_tx_bytes": tx, "uptime_secs": uptime as u64,
     })
@@ -589,6 +593,17 @@ async fn database_setup(
 #[derive(Deserialize)]
 struct NetworkReq {
     ipv6: bool,
+}
+
+#[derive(Deserialize)]
+struct CacheReq {
+    limit_percent: u8,
+}
+
+/// Grenze für den Datei-Cache setzen (Panel → Nodes): 0 = aus, sonst 10–90 % vom RAM.
+async fn set_cache(State(s): State<AppState>, Json(req): Json<CacheReq>) -> ApiResult<StatusCode> {
+    crate::cache::set(&s.mgr.cfg.data_root, req.limit_percent).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// IPv6 für Gameserver an/aus (Panel → Nodes).

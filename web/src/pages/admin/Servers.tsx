@@ -69,6 +69,7 @@ function EditForm({ row, onDone }: { row: Row; onDone: () => void }) {
     backup_size_mb: row.backup_size_mb ?? 0,
     split_limit: row.split_limit ?? 0,
     additional_ports: row.additional_ports ?? 0,
+    external_id: row.external_id ?? '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,7 +79,7 @@ function EditForm({ row, onDone }: { row: Row; onDone: () => void }) {
     setBusy(true)
     setError('')
     try {
-      await api.patch(`/api/admin/servers/${row.id}`, child ? { name: f.name, backup_size_mb: f.backup_size_mb } : f)
+      await api.patch(`/api/admin/servers/${row.id}`, child ? { name: f.name, backup_size_mb: f.backup_size_mb, external_id: f.external_id } : f)
       onDone()
     } catch (err) {
       setError((err as Error).message)
@@ -90,6 +91,9 @@ function EditForm({ row, onDone }: { row: Row; onDone: () => void }) {
     <form onSubmit={submit} className="space-y-4">
       {error && <Alert>{error}</Alert>}
       <Field label={t('Name')}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={64} /></Field>
+      <Field label={t('Externe ID (Shop)')} hint={t('Damit findet dein Shop den Server, z. B. whmcs-service-123 für den WHMCS-Dienst 123. Leer = keine.')}>
+        <Input value={f.external_id} onChange={(e) => setF({ ...f, external_id: e.target.value })} maxLength={128} placeholder="whmcs-service-123" />
+      </Field>
       {child && <Alert kind="info">{t('Das ist ein Unterserver. Seine Ressourcen kommen aus dem Paket des Hauptservers – dort (oder vom Kunden unter „Aufteilen“) ändern.')}</Alert>}
       {pkg && <Alert kind="info">{t('Aufgeteilter Server mit {n} Unterservern: Die Werte sind das Gesamtpaket. Der Hauptserver bekommt, was die Unterserver nicht nutzen.', { n: pkg.children })}</Alert>}
       {!child && <>

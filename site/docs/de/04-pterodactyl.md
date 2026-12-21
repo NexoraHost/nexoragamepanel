@@ -71,9 +71,20 @@ Klappt etwas nicht, lösche den Server im neuen Panel, passe Gem oder Node an un
 
 1. Unter **Verwaltung → Umzug** alle Server wählen (oder Node für Node).
 2. **Dateien mit übernehmen** und **E-Mails an Kunden** einschalten.
-3. Starten. Die übernommenen Server bleiben **gestoppt**, bis du sie startest.
+3. Nutzt du **WHMCS** mit dem Pterodactyl-Modul, lass **Mit WHMCS verknüpfen** eingeschaltet (siehe unten).
+4. Starten. Die übernommenen Server bleiben **gestoppt**, bis du sie startest.
 
 Tipp: Bei großen Welten Node für Node vorgehen, zum Beispiel nachts, wenn wenige Spieler online sind.
+
+### WHMCS
+
+Das WHMCS-Modul von Pterodactyl speichert bei jedem Server die Nummer des WHMCS-Dienstes. Mit **Mit WHMCS verknüpfen** übernimmt der Umzug diese Nummer. So findet WHMCS die Server im neuen Panel wieder – Verlängern, Sperren, Paketwechsel und „Zum Panel“ funktionieren weiter.
+
+1. Das mitgelieferte Modul aus `integrations/whmcs` in WHMCS hochladen und einen Server-Eintrag für das NexoraGamePanel anlegen (siehe Anleitung im Ordner).
+2. Server mit **Mit WHMCS verknüpfen** übernehmen.
+3. In WHMCS bei deinen Produkten unter *Moduleinstellungen* das Modul auf **NexoraGamePanel** umstellen.
+
+Hast du schon ohne diese Option umgezogen? Starte den Umzug mit **alle Server** noch einmal – schon übernommene Server werden dann nur nachträglich verknüpft, nichts wird doppelt angelegt.
 
 ## Schritt 5: Kunden informieren
 
@@ -108,4 +119,4 @@ Wenn alle Server laufen und deine Kunden sich anmelden können, kannst du das al
 - **Eggs** werden zu Gems in der Kategorie „Pterodactyl“ und sind danach unter *Gems* änderbar. Für viele Spiele gibt es zusätzlich fertige, mitgelieferte Gems, auf die du einen Server später per Spielwechsel umstellen kannst.
 - **Dateien** packt Pterodactyl zu einem Archiv, das NexoraGamePanel direkt an den Node weiterreicht. Bei großen Welten kann das dauern. Klappt das Kopieren nicht, wird der Server wieder entfernt, damit ein erneuter Lauf ihn vollständig holt.
 - **Unterbenutzer, Zeitpläne und Datenbanken** legst du im neuen Panel neu an. Datenbank-Inhalte exportierst du vorher im alten Panel (z. B. mit phpMyAdmin) und importierst sie danach.
-- **WHMCS:** Stelle deine Produkte auf das mitgelieferte NexoraGamePanel-Modul um (`integrations/whmcs`). Neue Bestellungen laufen dann direkt über das neue Panel.
+- **Bestehende Server ohne WHMCS-Verknüpfung:** Unter *Server* beim Regler-Symbol („Ressourcen ändern“) kannst du die **Externe ID** von Hand eintragen, zum Beispiel `whmcs-service-123` für den WHMCS-Dienst 123.

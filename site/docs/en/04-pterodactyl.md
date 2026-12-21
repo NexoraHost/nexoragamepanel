@@ -71,9 +71,20 @@ If something is wrong, delete the server in the new panel, adjust the gem or nod
 
 1. Under **Administration → Migration** choose all servers (or go node by node).
 2. Turn on **include files** and **emails to customers**.
-3. Start. Imported servers stay **stopped** until you start them.
+3. If you use **WHMCS** with the Pterodactyl module, keep **Link with WHMCS** turned on (see below).
+4. Start. Imported servers stay **stopped** until you start them.
 
 Tip: with large worlds, go node by node, for example at night when few players are online.
+
+### WHMCS
+
+The Pterodactyl WHMCS module stores the WHMCS service number on every server. With **Link with WHMCS** the migration takes this number along, so WHMCS finds the servers in the new panel again – renewals, suspensions, package changes and "Go to panel" keep working.
+
+1. Upload the bundled module from `integrations/whmcs` to WHMCS and add a server entry for NexoraGamePanel (see the guide in that folder).
+2. Import the servers with **Link with WHMCS**.
+3. In WHMCS, switch the module of your products to **NexoraGamePanel** under *Module Settings*.
+
+Already migrated without this option? Run the migration again with **all servers** – servers already imported are only linked afterwards, nothing is created twice.
 
 ## Step 5: Inform your customers
 
@@ -108,4 +119,4 @@ Once all servers are running and your customers can log in, you can shut down th
 - **Eggs** become gems in the category "Pterodactyl" and can be edited under *Gems*. For many games there are also ready-made bundled gems that you can switch a server to later with a game switch.
 - **Files** are packed by Pterodactyl into an archive that NexoraGamePanel streams straight to the node. Large worlds can take a while. If copying fails, the server is removed again so that the next run imports it completely.
 - **Subusers, schedules and databases** are created anew in the new panel. Export database contents in the old panel first (e.g. with phpMyAdmin) and import them afterwards.
-- **WHMCS:** switch your products to the bundled NexoraGamePanel module (`integrations/whmcs`). New orders then go straight to the new panel.
+- **Existing servers without a WHMCS link:** under *Servers* via the slider icon ("Change resources") you can enter the **external ID** by hand, for example `whmcs-service-123` for WHMCS service 123.

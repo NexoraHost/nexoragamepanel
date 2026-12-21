@@ -141,10 +141,12 @@ async fn inspect(AdminUser(_): AdminUser, State(s): State<AppState>, Json(src): 
         p.call(reqwest::Method::GET, "/api/client/account", &p.client, None).await.map_err(|e| bad(format!("Client-API-Schlüssel: {e:#}")))?;
     }
     // Nur Server, die es hier noch gibt: gelöschte (auch im Papierkorb) lassen sich erneut übernehmen.
-    let done: Vec<(String,)> = sqlx::query_as("SELECT m.foreign_id FROM migration_items m JOIN servers v ON v.id = m.local_id WHERE m.tenant_id = $1 AND m.kind = 'server'")
+    let done: Vec<(String, Option<String>)> = sqlx::query_as("SELECT m.foreign_id, v.external_id FROM migration_items m JOIN servers v ON v.id = m.local_id WHERE m.tenant_id = $1 AND m.kind = 'server'")
         .bind(s.tenant_id)
         .fetch_all(&s.db)
         .await?;
+    // Übernommene Server, die schon mit einem WHMCS-Dienst verknüpft sind.
+    let linked: std::collections::HashSet<String> = done.iter().filter(|d| d.1.as_deref().is_some_and(|e| e.starts_with("whmcs-service-"))).map(|d| d.0.clone()).collect();
     let done: std::collections::HashSet<String> = done.into_iter().map(|d| d.0).collect();
     let uname: HashMap<u64, String> = users.iter().map(|u| (u["id"].as_u64().unwrap_or(0), s_(u, "username"))).collect();
     let nname: HashMap<u64, String> = nodes.iter().map(|n| (n["id"].as_u64().unwrap_or(0), s_(n, "name"))).collect();
@@ -157,8 +159,11 @@ async fn inspect(AdminUser(_): AdminUser, State(s): State<AppState>, Json(src): 
             "game": v.pointer("/relationships/egg/attributes/name").and_then(Value::as_str),
             "memory_mb": v.pointer("/limits/memory"), "disk_mb": v.pointer("/limits/disk"), "suspended": v["suspended"],
             "imported": done.contains(&s_(v, "uuid")),
+            "whmcs_service": whmcs_service(v),
+            "whmcs_linked": linked.contains(&s_(v, "uuid")),
         })).collect::<Vec<_>>(),
         "files": !p.client.is_empty(),
+        "whmcs": servers.iter().filter(|v| whmcs_service(v).is_some()).count(),
     })))
 }
 
@@ -227,6 +232,28 @@ struct StartReq {
     copy_files: bool,
     #[serde(default = "yes")]
     send_mails: bool,
+    /// WHMCS-Dienstnummer aus Pterodactyl als externe ID übernehmen (`whmcs-service-<Nr>`), damit
+    /// das WHMCS-Modul von NexoraGamePanel die Server der bestehenden Dienste findet.
+    #[serde(default)]
+    whmcs_ids: bool,
+}
+
+/// WHMCS-Dienstnummer eines Pterodactyl-Servers: Das WHMCS-Modul von Pterodactyl trägt sie als
+/// externe ID des Servers ein (nur Ziffern).
+fn whmcs_service(v: &Value) -> Option<u64> {
+    v["external_id"].as_str()?.trim().parse::<u64>().ok().filter(|n| *n > 0)
+}
+
+/// Externe ID für den WHMCS-Dienst, wenn sie noch frei ist. Server im Papierkorb geben sie frei.
+async fn free_whmcs_id(s: &AppState, n: u64) -> anyhow::Result<Option<String>> {
+    let ext = format!("whmcs-service-{n}");
+    sqlx::query("UPDATE servers_all SET external_id = NULL WHERE tenant_id = $1 AND external_id = $2 AND deleted_at IS NOT NULL").bind(s.tenant_id).bind(&ext).execute(&s.db).await?;
+    let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM servers WHERE tenant_id = $1 AND external_id = $2)").bind(s.tenant_id).bind(&ext).fetch_one(&s.db).await?;
+    if taken {
+        log(format!("WHMCS-Dienst {n}: Im Panel gibt es schon einen Server mit dieser Dienstnummer – nicht verknüpft"), true);
+        return Ok(None);
+    }
+    Ok(Some(ext))
 }
 
 fn yes() -> bool {
@@ -411,7 +438,18 @@ async fn run(s: &AppState, p: &Ptero, r: &StartReq, admin: crate::auth::CurrentU
         let uuid = s_(v, "uuid");
         set(|j| j.phase = format!("Server „{name}“"));
         let res: anyhow::Result<()> = async {
-            if mapped(s, "server", &uuid).await.is_some() {
+            if let Some(local) = mapped(s, "server", &uuid).await {
+                // Früher ohne WHMCS-Verknüpfung übernommen? Dann jetzt nachtragen.
+                if let Some(n) = whmcs_service(v).filter(|_| r.whmcs_ids) {
+                    let (cur,): (Option<String>,) = sqlx::query_as("SELECT external_id FROM servers WHERE id = $1").bind(local).fetch_one(&s.db).await?;
+                    if cur.as_deref().is_none_or(|c| c.starts_with("ptero:")) {
+                        if let Some(ext) = free_whmcs_id(s, n).await? {
+                            sqlx::query("UPDATE servers SET external_id = $2 WHERE id = $1").bind(local).bind(&ext).execute(&s.db).await?;
+                            log(format!("„{name}“ ist schon übernommen – jetzt mit WHMCS-Dienst {n} verknüpft"), false);
+                            return Ok(());
+                        }
+                    }
+                }
                 log(format!("„{name}“ ist schon übernommen – übersprungen"), false);
                 return Ok(());
             }
@@ -429,12 +467,16 @@ async fn run(s: &AppState, p: &Ptero, r: &StartReq, admin: crate::auth::CurrentU
             let image = v.pointer("/container/image").and_then(Value::as_str).filter(|i| template.images.iter().any(|t| t.image == *i)).map(str::to_string);
             let allocs = v.pointer("/relationships/allocations/data").and_then(Value::as_array).map(|a| a.len()).unwrap_or(1).max(1);
             let mem = v.pointer("/limits/memory").and_then(Value::as_i64).unwrap_or(1024);
+            let whmcs = match whmcs_service(v).filter(|_| r.whmcs_ids) {
+                Some(n) => free_whmcs_id(s, n).await?,
+                None => None,
+            };
             let req = CreateServerReq {
                 name: name.chars().take(100).collect(),
                 description: s_(v, "description").chars().take(500).collect(),
                 owner_id: Some(owner),
                 owner_external_id: None,
-                external_id: Some(format!("ptero:{uuid}")),
+                external_id: Some(whmcs.clone().unwrap_or_else(|| format!("ptero:{uuid}"))),
                 template_id: gem,
                 node_id: Some(node),
                 image,
@@ -469,7 +511,8 @@ async fn run(s: &AppState, p: &Ptero, r: &StartReq, admin: crate::auth::CurrentU
                     anyhow::bail!("Dateien nicht übernommen ({e:#}) – Server wieder entfernt, bitte erneut starten");
                 }
             }
-            log(format!("„{name}“ übernommen → neue Adresse {}", created["address"].as_str().unwrap_or("?")), false);
+            let linked = whmcs.as_deref().map(|e| format!(", verknüpft mit {e}")).unwrap_or_default();
+            log(format!("„{name}“ übernommen → neue Adresse {}{linked}", created["address"].as_str().unwrap_or("?")), false);
             Ok(())
         }
         .await;
@@ -636,6 +679,16 @@ async fn unpack(node: &crate::node_client::NodeClient, id: Uuid, bid: Uuid) -> a
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whmcs_service_number() {
+        assert_eq!(whmcs_service(&json!({ "external_id": "123" })), Some(123));
+        assert_eq!(whmcs_service(&json!({ "external_id": " 7 " })), Some(7));
+        assert_eq!(whmcs_service(&json!({ "external_id": "0" })), None);
+        assert_eq!(whmcs_service(&json!({ "external_id": "abc-1" })), None);
+        assert_eq!(whmcs_service(&json!({ "external_id": null })), None);
+        assert_eq!(whmcs_service(&json!({})), None);
+    }
 
     #[test]
     fn egg_conversion_imports() {

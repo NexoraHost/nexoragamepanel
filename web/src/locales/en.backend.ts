@@ -125,6 +125,8 @@ export const en_backend: Record<string, string> = {
   'Port ist belegt oder existiert nicht': 'Port is in use or does not exist',
   'Kategorie: höchstens 60 Zeichen': 'Category: at most 60 characters',
   'external_id: 1–128 Zeichen': 'external_id: 1–128 characters',
+  'Cache-Grenze: 0 (aus) oder 10–90 %': 'Cache limit: 0 (off) or 10–90 %',
+  'Der Node kennt diese Einstellung noch nicht – bitte zuerst den Node aktualisieren': 'The node does not know this setting yet – please update the node first',
   'Administratoren können nicht per API-Schlüssel angelegt werden': 'Administrators cannot be created with an API key',
   'ungültige E-Mail': 'Invalid email',
   'Du kannst dich nicht selbst löschen': 'You can\'t delete yourself',
